@@ -8,42 +8,49 @@ options {
     package parser;
 }
 
-// ====================
+// ==================================================
 // Compilation Unit
-// ====================
+// ==================================================
 
 compilationUnit
     : packageDeclaration?
       importDeclaration*
-      classDeclaration*
+      typeDeclaration*
       EOF
     ;
 
-// ====================
+typeDeclaration
+    : classDeclaration
+    | SEMI
+    ;
+
+// ==================================================
 // Package and Imports
-// ====================
+// ==================================================
 
 packageDeclaration
     : PACKAGE qualifiedName SEMI
     ;
 
 importDeclaration
-    : IMPORT qualifiedName (DOT MULTIPLY)? SEMI
+    : IMPORT STATIC? qualifiedName (DOT MULTIPLY)? SEMI
     ;
 
 qualifiedName
     : IDENTIFIER (DOT IDENTIFIER)*
     ;
 
-// ====================
-// Class Declaration
-// ====================
+// ==================================================
+// Classes
+// ==================================================
 
 classDeclaration
     : annotation*
       modifier*
       CLASS IDENTIFIER
-      (LESS typeList GREATER)?
+      typeParameters?
+      (EXTENDS typeType)?
+      (IMPLEMENTS typeList)?
       classBody
     ;
 
@@ -57,14 +64,16 @@ classMember
     | methodDeclaration
     ;
 
-// ====================
-// Fields
-// ====================
+// ==================================================
+// Fields and Variables
+// ==================================================
 
 fieldDeclaration
     : annotation*
       modifier*
-      typeType variableDeclarators SEMI
+      typeType
+      variableDeclarators
+      SEMI
     ;
 
 variableDeclarators
@@ -72,12 +81,30 @@ variableDeclarators
     ;
 
 variableDeclarator
-    : IDENTIFIER (ASSIGN expression)?
+    : IDENTIFIER dimensions? (ASSIGN variableInitializer)?
     ;
 
-// ====================
+variableInitializer
+    : expression
+    | arrayInitializer
+    ;
+
+localVariableDeclaration
+    : annotation*
+      typeType
+      variableDeclarators
+      SEMI
+    ;
+
+arrayInitializer
+    : LBRACE
+      (variableInitializer (COMMA variableInitializer)* COMMA?)?
+      RBRACE
+    ;
+
+// ==================================================
 // Constructors
-// ====================
+// ==================================================
 
 constructorDeclaration
     : annotation*
@@ -87,9 +114,9 @@ constructorDeclaration
       methodBody
     ;
 
-// ====================
+// ==================================================
 // Methods
-// ====================
+// ==================================================
 
 methodDeclaration
     : annotation*
@@ -97,12 +124,17 @@ methodDeclaration
       typeTypeOrVoid
       IDENTIFIER
       LPAREN parameterList? RPAREN
+      (throwsClause)?
       methodBody
     ;
 
 methodBody
     : block
     | SEMI
+    ;
+
+throwsClause
+    : IDENTIFIER (COMMA IDENTIFIER)*
     ;
 
 parameterList
@@ -113,11 +145,12 @@ parameter
     : annotation*
       typeType
       IDENTIFIER
+      dimensions?
     ;
 
-// ====================
-// Types
-// ====================
+// ==================================================
+// Types and Generics
+// ==================================================
 
 typeTypeOrVoid
     : VOID
@@ -125,12 +158,8 @@ typeTypeOrVoid
     ;
 
 typeType
-    : primitiveType
-    | qualifiedName typeArguments?
-    ;
-
-typeArguments
-    : LESS typeList? GREATER
+    : primitiveType dimensions?
+    | qualifiedName typeArguments? dimensions?
     ;
 
 primitiveType
@@ -144,13 +173,34 @@ primitiveType
     | SHORT
     ;
 
+dimensions
+    : (LBRACK RBRACK)+
+    ;
+
+typeParameters
+    : LESS typeParameter (COMMA typeParameter)* GREATER
+    ;
+
+typeParameter
+    : IDENTIFIER (EXTENDS typeType (AND typeType)*)?
+    ;
+
+typeArguments
+    : LESS (typeArgument (COMMA typeArgument)*)? GREATER
+    ;
+
+typeArgument
+    : QUESTION ((EXTENDS | SUPER) typeType)?
+    | typeType
+    ;
+
 typeList
     : typeType (COMMA typeType)*
     ;
 
-// ====================
+// ==================================================
 // Modifiers
-// ====================
+// ==================================================
 
 modifier
     : PUBLIC
@@ -158,11 +208,12 @@ modifier
     | PROTECTED
     | STATIC
     | FINAL
+    | ABSTRACT
     ;
 
-// ====================
+// ==================================================
 // Annotations
-// ====================
+// ==================================================
 
 annotation
     : AT qualifiedName
@@ -170,72 +221,243 @@ annotation
     ;
 
 annotationArguments
-    : expression (COMMA expression)*
+    : annotationArgument (COMMA annotationArgument)*
     ;
 
-// ====================
-// Blocks and Statements
-// ====================
-
-block
-    : LBRACE statement* RBRACE
+annotationArgument
+    : IDENTIFIER ASSIGN annotationValue
+    | annotationValue
     ;
+    annotationValue
+        : expression
+        | annotation
+        | arrayInitializer
+        ;
 
-statement
-    : block
-    | localVariableDeclaration
-    | returnStatement
-    | expressionStatement
-    | SEMI
-    ;
+    // ==================================================
+    // Blocks and Statements
+    // ==================================================
 
-localVariableDeclaration
-    : typeType variableDeclarators SEMI
-    ;
+    block
+        : LBRACE statement* RBRACE
+        ;
 
-returnStatement
-    : RETURN expression? SEMI
-    ;
+    statement
+        : block
+        | localVariableDeclaration
+        | ifStatement
+        | whileStatement
+        | doWhileStatement
+        | forStatement
+        | returnStatement
+        | breakStatement
+        | continueStatement
+        | expressionStatement
+        | SEMI
+        ;
 
-expressionStatement
-    : expression SEMI
-    ;
+    ifStatement
+        : IF LPAREN expression RPAREN statement
+          (ELSE statement)?
+        ;
 
-// ====================
-// Expressions
-// ====================
+    whileStatement
+        : WHILE LPAREN expression RPAREN statement
+        ;
 
-expression
-    : assignmentExpression
-    ;
+    doWhileStatement
+        : DO statement WHILE LPAREN expression RPAREN SEMI
+        ;
 
-assignmentExpression
-    : postfixExpression (ASSIGN assignmentExpression)?
-    ;
+    forStatement
+        : FOR LPAREN forControl RPAREN statement
+        ;
 
-postfixExpression
-    : atom postfixPart*
-    ;
+    forControl
+        : enhancedForControl
+        | forInit? SEMI expression? SEMI expressionList?
+        ;
 
-postfixPart
-    : DOT IDENTIFIER (LPAREN argumentList? RPAREN)?
-    ;
+    enhancedForControl
+        : annotation* typeType IDENTIFIER COLON expression
+        ;
 
-atom
-    : NEW typeType LPAREN argumentList? RPAREN
-    | THIS
-    | literal
-    | IDENTIFIER
-    | LPAREN expression RPAREN
-    ;
+    forInit
+        : localVariableDeclarationFor
+        | expressionList
+        ;
 
-argumentList
-    : expression (COMMA expression)*
-    ;
+    localVariableDeclarationFor
+        : annotation* typeType variableDeclarators
+        ;
 
-literal
-    : STRING_LITERAL
-    | CHAR_LITERAL
-    | INTEGER_LITERAL
-    | DECIMAL_LITERAL
-    ;
+    expressionList
+        : expression (COMMA expression)*
+        ;
+
+    returnStatement
+        : RETURN expression? SEMI
+        ;
+
+    breakStatement
+        : BREAK SEMI
+        ;
+
+    continueStatement
+        : CONTINUE SEMI
+        ;
+
+    expressionStatement
+        : expression SEMI
+        ;
+
+    // ==================================================
+    // Expressions
+    // Precedence from lowest to highest
+    // ==================================================
+
+    expression
+        : assignmentExpression
+        ;
+
+    assignmentExpression
+        : conditionalExpression
+          (assignmentOperator assignmentExpression)?
+        ;
+
+    assignmentOperator
+        : ASSIGN
+        | PLUS_ASSIGN
+        | MINUS_ASSIGN
+        | MULTIPLY_ASSIGN
+        | DIVIDE_ASSIGN
+        | MODULO_ASSIGN
+        | AND_ASSIGN
+        | OR_ASSIGN
+        | XOR_ASSIGN
+        | SHIFT_LEFT_ASSIGN
+        | SHIFT_RIGHT_ASSIGN
+        | UNSIGNED_SHIFT_RIGHT_ASSIGN
+        ;
+
+    conditionalExpression
+        : logicalOrExpression
+          (QUESTION expression COLON conditionalExpression)?
+        ;
+
+    logicalOrExpression
+        : logicalAndExpression (OR_OR logicalAndExpression)*
+        ;
+
+    logicalAndExpression
+        : bitwiseOrExpression (AND_AND bitwiseOrExpression)*
+        ;
+
+    bitwiseOrExpression
+        : bitwiseXorExpression (OR bitwiseXorExpression)*
+        ;
+
+    bitwiseXorExpression
+        : bitwiseAndExpression (XOR bitwiseAndExpression)*
+        ;
+
+    bitwiseAndExpression
+        : equalityExpression (AND equalityExpression)*
+        ;
+
+    equalityExpression
+        : relationalExpression
+          ((EQUAL | NOT_EQUAL) relationalExpression)*
+        ;
+
+    relationalExpression
+        : shiftExpression
+          ((LESS | GREATER | LESS_EQUAL | GREATER_EQUAL) shiftExpression
+          | INSTANCEOF typeType)*
+        ;
+
+    shiftExpression
+        : additiveExpression
+          ((SHIFT_LEFT | SHIFT_RIGHT | UNSIGNED_SHIFT_RIGHT) additiveExpression)*
+        ;
+
+    additiveExpression
+        : multiplicativeExpression
+          ((PLUS | MINUS) multiplicativeExpression)*
+        ;
+
+    multiplicativeExpression
+        : unaryExpression
+          ((MULTIPLY | DIVIDE | MODULO) unaryExpression)*
+        ;
+
+    unaryExpression
+        : (PLUS | MINUS | NOT | BIT_NOT | INCREMENT | DECREMENT) unaryExpression
+        | castExpression
+        | postfixExpression
+        ;
+
+    castExpression
+        : LPAREN typeType RPAREN unaryExpression
+        ;
+
+    // ==================================================
+    // Postfix Expressions and Method Calls
+    // ==================================================
+
+    postfixExpression
+        : primary postfixPart* (INCREMENT | DECREMENT)?
+        ;
+
+    postfixPart
+        : DOT IDENTIFIER arguments?
+        | LBRACK expression RBRACK
+        ;
+
+    primary
+        : literal
+        | THIS
+        | SUPER
+        | IDENTIFIER arguments?
+        | LPAREN expression RPAREN
+        | NEW creator
+        ;
+
+    arguments
+        : LPAREN argumentList? RPAREN
+        ;
+
+    argumentList
+        : expression (COMMA expression)*
+        ;
+
+    // ==================================================
+    // Object and Array Creation
+    // ==================================================
+
+    creator
+        : typeType arguments
+        | createdArrayType arrayCreatorRest
+        ;
+        createdArrayType
+            : primitiveType
+            | qualifiedName typeArguments?
+            ;
+
+        arrayCreatorRest
+            : (LBRACK expression? RBRACK)+ arrayInitializer?
+            ;
+
+        // ==================================================
+        // Literals
+        // ==================================================
+
+        literal
+            : STRING_LITERAL
+            | CHAR_LITERAL
+            | INTEGER_LITERAL
+            | DECIMAL_LITERAL
+            | TRUE
+            | FALSE
+            | NULL
+            ;
