@@ -1,101 +1,69 @@
+
 lexer grammar HTMLThymeleafLexer;
 
-// Default mode
+@header {
+package parser;
+}
 
-HTML_COMMENT
-    : '<!--' .*? '-->' -> skip
-    ;
+/*
+ * The default mode reads document content.
+ * TAG mode reads tag names, attributes and tag endings.
+ */
 
 DOCTYPE
-    : '<!' [dD][oO][cC][tT][yY][pP][eE] .*? '>' -> skip
+    : '<!' [dD][oO][cC][tT][yY][pP][eE] ~[>]* '>'
     ;
 
-TAG_OPEN_SLASH
-    : '</' -> pushMode(TAG_MODE)
+COMMENT
+    : '<!--' .*? '-->'
+    ;
+
+TAG_CLOSE_OPEN
+    : '</' -> pushMode(TAG)
     ;
 
 TAG_OPEN
-    : '<' -> pushMode(TAG_MODE)
+    : '<' -> pushMode(TAG)
     ;
 
-HTML_TEXT
+TEXT
     : ~[<]+
     ;
 
-
-// Tag mode
-
-mode TAG_MODE;
-
-TAG_CLOSE
-    : '>' -> popMode
-    ;
+mode TAG;
 
 TAG_SLASH_CLOSE
     : '/>' -> popMode
     ;
 
-// Thymeleaf attributes
-
-TH_TEXT
-    : 'th:text'
+TAG_END
+    : '>' -> popMode
     ;
-
-TH_EACH
-    : 'th:each'
-    ;
-
-TH_IF
-    : 'th:if'
-    ;
-
-TH_UNLESS
-    : 'th:unless'
-    ;
-
-TH_SRC
-    : 'th:src'
-    ;
-
-TH_HREF
-    : 'th:href'
-    ;
-
-TH_ACTION
-    : 'th:action'
-    ;
-
-TH_OBJECT
-    : 'th:object'
-    ;
-
-TH_FIELD
-    : 'th:field'
-    ;
-
-TH_VALUE
-    : 'th:value'
-    ;
-
-TH_OTHER_ATTR
-    : 'th:' [a-zA-Z0-9_-]+
-    ;
-
-// Attributes and values
 
 EQUALS
     : '='
     ;
 
-TAG_NAME
-    : [a-zA-Z_:] [a-zA-Z0-9_.:-]*
-    ;
-
-ATTVALUE_VALUE
-    : '"' ( '\\' . | ~["\\] )* '"'
-    | '\'' ( '\\' . | ~['\\] )* '\''
-    ;
-
-TAG_WHITESPACE
+TAG_WS
     : [ \t\r\n]+ -> skip
+    ;
+
+NAME
+    : [a-zA-Z_:] [a-zA-Z0-9_:.-]*
+    ;
+
+DQ_VALUE
+    : '"' ( '\\' . | ~["] )* '"'
+    ;
+
+SQ_VALUE
+    : '\'' ( '\\' . | ~['] )* '\''
+    ;
+
+UNQUOTED_VALUE
+    : ~[ \t\r\n"'`=<>]+
+    ;
+
+INVALID_TAG_CHAR
+    : .
     ;

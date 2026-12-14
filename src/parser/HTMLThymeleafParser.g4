@@ -1,3 +1,4 @@
+
 parser grammar HTMLThymeleafParser;
 
 options {
@@ -5,61 +6,129 @@ options {
 }
 
 @header {
-    package antlr;
+package parser;
 }
 
-// HTML document
+@members {
+    private static final java.util.Set<String> VOID_ELEMENTS =
+        new java.util.HashSet<>(java.util.Arrays.asList(
+            "area", "base", "br", "col", "embed", "hr",
+            "img", "input", "link", "meta", "param",
+            "source", "track", "wbr"
+        ));
 
-htmlDocument
-    : htmlNode* EOF
+    private boolean isVoidTag(String name) {
+        return VOID_ELEMENTS.contains(name.toLowerCase());
+    }
+
+    private void checkMatchingTag(
+        org.antlr.v4.runtime.Token opening,
+        org.antlr.v4.runtime.Token closing
+    ) {
+        if (!opening.getText().equalsIgnoreCase(closing.getText())) {
+            notifyErrorListeners(
+                closing,
+                "Mismatched closing tag: expected </"
+                + opening.getText()
+                + "> but found </"
+                + closing.getText()
+                + ">",
+                null
+            );
+        }
+    }
+
+    private void validateEachValue(
+        org.antlr.v4.runtime.Token value
+    ) {
+        if (value == null) return;
+
+        String raw = value.getText();
+
+        if (raw.length() >= 2 &&
+            ((raw.startsWith("\"") && raw.endsWith("\"")) ||
+             (raw.startsWith("'") && raw.endsWith("'")))) {
+            raw = raw.substring(1, raw.length() - 1);
+        }
+
+        if (!raw.matches(
+            "(?s)[A-Za-z_$][A-Za-z0-9_$]*\\s*:\\s*.+"
+        )) {
+            notifyErrorListeners(
+                value,
+                "Invalid th:each value; expected variable : expression",
+                null
+            );
+        }
+    }
+}
+
+document
+    : (doctypeDecl | comment | element | textNode)* EOF
     ;
 
-htmlNode
-    : htmlElement
-    | HTML_TEXT
+doctypeDecl
+    : DOCTYPE
     ;
 
-// HTML elements
-
-htmlElement
-    : TAG_OPEN TAG_NAME htmlAttribute* TAG_CLOSE
-      htmlNode*
-      TAG_OPEN_SLASH TAG_NAME TAG_CLOSE
-      # NormalTag
-
-    | TAG_OPEN TAG_NAME htmlAttribute* TAG_SLASH_CLOSE
-      # SelfClosingTag
+comment
+    : COMMENT
     ;
 
-// Attributes
-
-htmlAttribute
-    : thymeleafAttribute
-    | standardAttribute
+textNode
+    : TEXT
     ;
 
-// Thymeleaf attributes
-
-thymeleafAttribute
-    : thymeleafAttributeName EQUALS ATTVALUE_VALUE
+element
+    : selfClosingElement
+    | normalElement
     ;
 
-thymeleafAttributeName
-    : TH_TEXT
-    | TH_EACH
-    | TH_IF
-    | TH_UNLESS
-    | TH_SRC
-    | TH_HREF
-    | TH_ACTION
-    | TH_OBJECT
-    | TH_FIELD
-    | TH_VALUE
-    | TH_OTHER_ATTR
+selfClosingElement
+    : TAG_OPEN name=NAME attribute* TAG_SLASH_CLOSE
     ;
 
-// Standard HTML attributes
+normalElement
+    : openingTag
+      (
+          {isVoidTag($openingTag.name.text)}?
+        | content closingTag
+          {
+              checkMatchingTag(
+                  $openingTag.name,
+                  $closingTag.name
+              );
+          }
+      )
+    ;
 
-standardAttribute
-    : TAG_NAME (EQUALS ATTVALUE_VALUE)?
+openingTag
+    : TAG_OPEN name=NAME attribute* TAG_END
+    ;
+
+closingTag
+    : TAG_CLOSE_OPEN name=NAME TAG_END
+    ;
+
+content
+    : (element | comment | textNode)*
+    ;
+
+attribute
+    : name=NAME
+      (
+          EQUALS value=attributeValue
+          {
+              if ($name.text.equals("th:each")) {
+                  validateEachValue($value.start);
+              }
+          }
+      )?
+    ;
+
+attributeValue
+    : DQ_VALUE
+    | SQ_VALUE
+    | UNQUOTED_VALUE
+    | NAME
     ;
