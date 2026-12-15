@@ -88,28 +88,21 @@ selfClosingElement
     : TAG_OPEN name=NAME attribute* TAG_SLASH_CLOSE
     ;
 
+
 normalElement
-    : openingTag
+    : TAG_OPEN openingName=NAME attribute* TAG_END
       (
-          {isVoidTag($openingTag.name.text)}?
-        | content closingTag
+          {isVoidTag($openingName.text)}?
+        | {!isVoidTag($openingName.text)}?
+          content TAG_CLOSE_OPEN closingName=NAME TAG_END
           {
               checkMatchingTag(
-                  $openingTag.name,
-                  $closingTag.name
+                  $openingName,
+                  $closingName
               );
           }
       )
     ;
-
-openingTag
-    : TAG_OPEN name=NAME attribute* TAG_END
-    ;
-
-closingTag
-    : TAG_CLOSE_OPEN name=NAME TAG_END
-    ;
-
 content
     : (element | comment | textNode)*
     ;

@@ -1,0 +1,10 @@
+# IntelliJ local files
+.idea/.name
+
+# Build output
+out/
+*.class
+
+# Operating system
+.DS_Store
+Thumbs.db
