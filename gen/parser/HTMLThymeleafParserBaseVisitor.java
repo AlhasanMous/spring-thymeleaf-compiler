@@ -1,6 +1,6 @@
-// Generated from C:/Users/Lenovo/IdeaProjects/spring-thymeleaf-compiler/src/parser/HTMLThymeleafParser.g4 by ANTLR 4.13.2
+// Generated from src/parser/HTMLThymeleafParser.g4 by ANTLR 4.13.2
 
-    package antlr;
+package parser;
 
 import org.antlr.v4.runtime.tree.AbstractParseTreeVisitor;
 
@@ -20,54 +20,68 @@ public class HTMLThymeleafParserBaseVisitor<T> extends AbstractParseTreeVisitor<
 	 * <p>The default implementation returns the result of calling
 	 * {@link #visitChildren} on {@code ctx}.</p>
 	 */
-	@Override public T visitHtmlDocument(HTMLThymeleafParser.HtmlDocumentContext ctx) { return visitChildren(ctx); }
+	@Override public T visitDocument(HTMLThymeleafParser.DocumentContext ctx) { return visitChildren(ctx); }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation returns the result of calling
 	 * {@link #visitChildren} on {@code ctx}.</p>
 	 */
-	@Override public T visitHtmlNode(HTMLThymeleafParser.HtmlNodeContext ctx) { return visitChildren(ctx); }
+	@Override public T visitDoctypeDecl(HTMLThymeleafParser.DoctypeDeclContext ctx) { return visitChildren(ctx); }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation returns the result of calling
 	 * {@link #visitChildren} on {@code ctx}.</p>
 	 */
-	@Override public T visitNormalTag(HTMLThymeleafParser.NormalTagContext ctx) { return visitChildren(ctx); }
+	@Override public T visitComment(HTMLThymeleafParser.CommentContext ctx) { return visitChildren(ctx); }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation returns the result of calling
 	 * {@link #visitChildren} on {@code ctx}.</p>
 	 */
-	@Override public T visitSelfClosingTag(HTMLThymeleafParser.SelfClosingTagContext ctx) { return visitChildren(ctx); }
+	@Override public T visitTextNode(HTMLThymeleafParser.TextNodeContext ctx) { return visitChildren(ctx); }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation returns the result of calling
 	 * {@link #visitChildren} on {@code ctx}.</p>
 	 */
-	@Override public T visitHtmlAttribute(HTMLThymeleafParser.HtmlAttributeContext ctx) { return visitChildren(ctx); }
+	@Override public T visitElement(HTMLThymeleafParser.ElementContext ctx) { return visitChildren(ctx); }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation returns the result of calling
 	 * {@link #visitChildren} on {@code ctx}.</p>
 	 */
-	@Override public T visitThymeleafAttribute(HTMLThymeleafParser.ThymeleafAttributeContext ctx) { return visitChildren(ctx); }
+	@Override public T visitSelfClosingElement(HTMLThymeleafParser.SelfClosingElementContext ctx) { return visitChildren(ctx); }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation returns the result of calling
 	 * {@link #visitChildren} on {@code ctx}.</p>
 	 */
-	@Override public T visitThymeleafAttributeName(HTMLThymeleafParser.ThymeleafAttributeNameContext ctx) { return visitChildren(ctx); }
+	@Override public T visitNormalElement(HTMLThymeleafParser.NormalElementContext ctx) { return visitChildren(ctx); }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation returns the result of calling
 	 * {@link #visitChildren} on {@code ctx}.</p>
 	 */
-	@Override public T visitStandardAttribute(HTMLThymeleafParser.StandardAttributeContext ctx) { return visitChildren(ctx); }
+	@Override public T visitContent(HTMLThymeleafParser.ContentContext ctx) { return visitChildren(ctx); }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation returns the result of calling
+	 * {@link #visitChildren} on {@code ctx}.</p>
+	 */
+	@Override public T visitAttribute(HTMLThymeleafParser.AttributeContext ctx) { return visitChildren(ctx); }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation returns the result of calling
+	 * {@link #visitChildren} on {@code ctx}.</p>
+	 */
+	@Override public T visitAttributeValue(HTMLThymeleafParser.AttributeValueContext ctx) { return visitChildren(ctx); }
 }

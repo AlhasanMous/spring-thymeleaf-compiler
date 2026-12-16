@@ -1,6 +1,6 @@
-// Generated from C:/Users/Lenovo/IdeaProjects/spring-thymeleaf-compiler/src/parser/HTMLThymeleafParser.g4 by ANTLR 4.13.2
+// Generated from src/parser/HTMLThymeleafParser.g4 by ANTLR 4.13.2
 
-    package antlr;
+package parser;
 
 
 import org.antlr.v4.runtime.ParserRuleContext;
@@ -19,97 +19,121 @@ public class HTMLThymeleafParserBaseListener implements HTMLThymeleafParserListe
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterHtmlDocument(HTMLThymeleafParser.HtmlDocumentContext ctx) { }
+	@Override public void enterDocument(HTMLThymeleafParser.DocumentContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitHtmlDocument(HTMLThymeleafParser.HtmlDocumentContext ctx) { }
+	@Override public void exitDocument(HTMLThymeleafParser.DocumentContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterHtmlNode(HTMLThymeleafParser.HtmlNodeContext ctx) { }
+	@Override public void enterDoctypeDecl(HTMLThymeleafParser.DoctypeDeclContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitHtmlNode(HTMLThymeleafParser.HtmlNodeContext ctx) { }
+	@Override public void exitDoctypeDecl(HTMLThymeleafParser.DoctypeDeclContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterNormalTag(HTMLThymeleafParser.NormalTagContext ctx) { }
+	@Override public void enterComment(HTMLThymeleafParser.CommentContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitNormalTag(HTMLThymeleafParser.NormalTagContext ctx) { }
+	@Override public void exitComment(HTMLThymeleafParser.CommentContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterSelfClosingTag(HTMLThymeleafParser.SelfClosingTagContext ctx) { }
+	@Override public void enterTextNode(HTMLThymeleafParser.TextNodeContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitSelfClosingTag(HTMLThymeleafParser.SelfClosingTagContext ctx) { }
+	@Override public void exitTextNode(HTMLThymeleafParser.TextNodeContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterHtmlAttribute(HTMLThymeleafParser.HtmlAttributeContext ctx) { }
+	@Override public void enterElement(HTMLThymeleafParser.ElementContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitHtmlAttribute(HTMLThymeleafParser.HtmlAttributeContext ctx) { }
+	@Override public void exitElement(HTMLThymeleafParser.ElementContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterThymeleafAttribute(HTMLThymeleafParser.ThymeleafAttributeContext ctx) { }
+	@Override public void enterSelfClosingElement(HTMLThymeleafParser.SelfClosingElementContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitThymeleafAttribute(HTMLThymeleafParser.ThymeleafAttributeContext ctx) { }
+	@Override public void exitSelfClosingElement(HTMLThymeleafParser.SelfClosingElementContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterThymeleafAttributeName(HTMLThymeleafParser.ThymeleafAttributeNameContext ctx) { }
+	@Override public void enterNormalElement(HTMLThymeleafParser.NormalElementContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitThymeleafAttributeName(HTMLThymeleafParser.ThymeleafAttributeNameContext ctx) { }
+	@Override public void exitNormalElement(HTMLThymeleafParser.NormalElementContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void enterStandardAttribute(HTMLThymeleafParser.StandardAttributeContext ctx) { }
+	@Override public void enterContent(HTMLThymeleafParser.ContentContext ctx) { }
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The default implementation does nothing.</p>
 	 */
-	@Override public void exitStandardAttribute(HTMLThymeleafParser.StandardAttributeContext ctx) { }
+	@Override public void exitContent(HTMLThymeleafParser.ContentContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void enterAttribute(HTMLThymeleafParser.AttributeContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitAttribute(HTMLThymeleafParser.AttributeContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void enterAttributeValue(HTMLThymeleafParser.AttributeValueContext ctx) { }
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	@Override public void exitAttributeValue(HTMLThymeleafParser.AttributeValueContext ctx) { }
 
 	/**
 	 * {@inheritDoc}

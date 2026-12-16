@@ -1,41 +1,53 @@
 parser grammar CSSParser;
 
-@header {
-package parser;
-}
-
 options {
     tokenVocab = CSSLexer;
 }
 
-// ─── Entry ───
+@header {
+package parser;
+}
+
+// ─── Entry Points ───
+
 stylesheet
-    : (styleRule | atRule)* EOF
+    : ws* ((styleRule | atRule) ws*)* EOF
     ;
 
-// Entry point for parsing inline style="..." attribute content (no selector/braces)
 inlineDeclarations
-    : declaration* EOF
+    : ws* declarationList? ws* EOF
     ;
 
-// ─── Rules ───
+// ─── Whitespace ───
+
+ws
+    : WS+
+    ;
+
+// ─── Style Rules ───
+
 styleRule
-    : selectorList LBRACE declaration* RBRACE
+    : selectorList ws* LBRACE
+      ws* declarationList? ws*
+      RBRACE
     ;
 
 selectorList
-    : selector (COMMA selector)*
+    : selector (ws* COMMA ws* selector)*
     ;
 
 selector
-    : combinator simpleSelectorSeq (combinator simpleSelectorSeq)*
+    : simpleSelectorSeq
+      (
+          ws* combinator ws* simpleSelectorSeq
+        | ws+ simpleSelectorSeq
+      )*
     ;
 
 combinator
     : GT
     | PLUS
     | TILDE
-    | /* descendant (whitespace) */
     ;
 
 simpleSelectorSeq
@@ -44,16 +56,32 @@ simpleSelectorSeq
     ;
 
 typeSelector
-    : IDENT
-    | STAR
+    : (IDENT | STAR) (PIPE (IDENT | STAR))?
     ;
 
 selectorPart
-    : HASH IDENT                                            # idSelector
-    | DOT IDENT                                             # classSelector
-    | LBRACK IDENT (EQUALS | TILDE_EQ | PIPE_EQ | CARET_EQ | DOLLAR_EQ | STAR_EQ) (STRING | IDENT) RBRACK  # attributeSelector
-    | COLON COLON? FUNCTION pseudoArg? RPAREN               # functionalPseudoSelector
-    | COLON COLON? IDENT                                    # pseudoSelector
+    : HASH IDENT
+        # idSelector
+
+    | DOT IDENT
+        # classSelector
+
+    | LBRACK ws* IDENT ws*
+      (
+          (EQUALS | TILDE_EQ | PIPE_EQ |
+           CARET_EQ | DOLLAR_EQ | STAR_EQ)
+          ws* (STRING | IDENT)
+          (ws+ IDENT)?
+      )?
+      ws* RBRACK
+        # attributeSelector
+
+    | (COLON | DCOLON) FUNCTION
+      pseudoArg? RPAREN
+        # functionalPseudoSelector
+
+    | (COLON | DCOLON) IDENT
+        # pseudoSelector
     ;
 
 pseudoArg
@@ -62,13 +90,21 @@ pseudoArg
     ;
 
 selectorArg
-    : (IDENT | NUMBER | DIMENSION | PLUS | MINUS)+
+    : (IDENT | NUMBER | DIMENSION |
+       PLUS | MINUS | WS)+
     ;
 
 // ─── Declarations ───
+
+declarationList
+    : declaration
+      (ws* SEMI ws* declaration)*
+      ws* SEMI?
+    ;
+
 declaration
-    : property COLON value IMPORTANT? SEMI
-    | property COLON value IMPORTANT?
+    : property ws* COLON ws*
+      value ws* IMPORTANT?
     ;
 
 property
@@ -76,67 +112,116 @@ property
     | CUSTOM_PROPERTY_NAME
     ;
 
+// ─── Values ───
+
 value
-    : valuePart+
+    : valuePart (ws* valuePart)*
     ;
 
 valuePart
-    : MINUS? NUMBER
-    | MINUS? PERCENTAGE
-    | MINUS? DIMENSION
+    : MINUS? (NUMBER | PERCENTAGE | DIMENSION)
     | STRING
     | IDENT
     | CUSTOM_PROPERTY_NAME
     | HASH (IDENT | NUMBER | DIMENSION)
     | URI
-    | FUNCTION value RPAREN
+    | FUNCTION ws* value ws* RPAREN
     | COMMA
     | PLUS
+    | MINUS
     | STAR
+    | SLASH
     ;
 
 // ─── At-Rules ───
+
 atRule
-    : IMPORT_SYM (STRING | URI) SEMI                        # importRule
-    | CHARSET_SYM STRING SEMI                               # charsetRule
-    | FONT_FACE_SYM LBRACE declaration* RBRACE              # fontFaceRule
-    | MEDIA_SYM mediaQueryList LBRACE (styleRule)* RBRACE        # mediaRule
-    | KEYFRAMES_SYM IDENT LBRACE keyframeBlock* RBRACE      # keyframesRule
-    | SUPPORTS_SYM featureCondition LBRACE (styleRule)* RBRACE          # supportsRule
-    | CONTAINER_SYM IDENT? featureCondition LBRACE (styleRule)* RBRACE  # containerRule
-    | LAYER_SYM layerNameList SEMI                                     # layerDeclaration
-    | LAYER_SYM IDENT? LBRACE (styleRule | atRule)* RBRACE             # layerBlock
+    : IMPORT_SYM ws* (STRING | URI) ws* SEMI
+        # importRule
+
+    | CHARSET_SYM ws* STRING ws* SEMI
+        # charsetRule
+
+    | FONT_FACE_SYM ws* LBRACE
+      ws* declarationList? ws*
+      RBRACE
+        # fontFaceRule
+
+    | MEDIA_SYM ws* mediaQueryList ws*
+      LBRACE ws* (styleRule | atRule)*
+      ws* RBRACE
+        # mediaRule
+
+    | KEYFRAMES_SYM ws* IDENT ws*
+      LBRACE ws* keyframeBlock*
+      ws* RBRACE
+        # keyframesRule
+
+    | SUPPORTS_SYM ws* featureCondition ws*
+      LBRACE ws* (styleRule | atRule)*
+      ws* RBRACE
+        # supportsRule
+
+    | CONTAINER_SYM ws* IDENT? ws* featureCondition ws*
+      LBRACE ws* (styleRule | atRule)*
+      ws* RBRACE
+        # containerRule
+
+    | LAYER_SYM ws* layerNameList ws* SEMI
+        # layerDeclaration
+
+    | LAYER_SYM ws* IDENT? ws*
+      LBRACE ws* (styleRule | atRule)*
+      ws* RBRACE
+        # layerBlock
     ;
+
+// ─── Layers ───
 
 layerNameList
-    : IDENT (COMMA IDENT)*
+    : IDENT (ws* COMMA ws* IDENT)*
     ;
 
-// Generic condition group shared by @supports and @container: a sequence of
-// parenthesized feature checks or nested conditions, joined by bare words (and/or/not)
+// ─── Supports and Container Conditions ───
+
 featureCondition
-    : featureTerm+
+    : featureTerm (ws* featureTerm)*
     ;
 
 featureTerm
-    : LPAREN property COLON value RPAREN
-    | LPAREN featureCondition RPAREN
+    : LPAREN ws* property ws* COLON ws* value ws* RPAREN
+    | LPAREN ws* featureCondition ws* RPAREN
     | IDENT
     ;
 
+// ─── Media Queries ───
+
 mediaQueryList
-    : mediaQuery (COMMA mediaQuery)*
+    : mediaQuery (ws* COMMA ws* mediaQuery)*
     ;
 
 mediaQuery
-    : IDENT
-    | LPAREN IDENT COLON value RPAREN
+    : mediaQueryPart (ws+ mediaQueryPart)*
     ;
 
+mediaQueryPart
+    : IDENT
+    | mediaFeature
+    ;
+
+mediaFeature
+    : LPAREN ws* IDENT ws* COLON ws* value ws* RPAREN
+    ;
+
+// ─── Keyframes ───
+
 keyframeBlock
-    : keyframeSelector LBRACE declaration* RBRACE
+    : keyframeSelector ws* LBRACE
+      ws* declarationList? ws*
+      RBRACE
     ;
 
 keyframeSelector
-    : (IDENT | PERCENTAGE) (COMMA (IDENT | PERCENTAGE))*
+    : (IDENT | PERCENTAGE)
+      (ws* COMMA ws* (IDENT | PERCENTAGE))*
     ;
