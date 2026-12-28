@@ -36,4 +36,5 @@ public abstract class ASTNode {
     public int getLineNumber() {
         return lineNumber;
     }
+    public String getDetails() { return null; }
 }
