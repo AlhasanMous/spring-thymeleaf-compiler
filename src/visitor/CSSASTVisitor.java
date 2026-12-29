@@ -8,7 +8,7 @@ import parser.CSSParser;
 import parser.CSSParserBaseVisitor;
 
 public class CSSASTVisitor extends CSSParserBaseVisitor<ASTNode> {
-    // 1. المحدّد الكامل (مثل: div.card > #title:hover أو .card p)
+
     @Override
     public ASTNode visitSelector(CSSParser.SelectorContext ctx) {
         int line = ctx.getStart().getLine();
@@ -19,48 +19,62 @@ public class CSSASTVisitor extends CSSParserBaseVisitor<ASTNode> {
 
         for (ParseTree child : ctx.children) {
             if (child instanceof CSSParser.SimpleSelectorSeqContext) {
-                // إذا اجت مسافة بين محددين بدون combinator صريح (> أو + أو ~)
                 if (hasFirstSeq && !sawCombinator) {
-                    int wsLine = ((CSSParser.SimpleSelectorSeqContext) child).getStart().getLine();
-                    selectorNode.addChild(new CSSCombinatorNode(wsLine, "DESCENDANT"));
+                    int wsLine = ((CSSParser.SimpleSelectorSeqContext) child)
+                            .getStart().getLine();
+                    selectorNode.addChild(
+                            new CSSCombinatorNode(wsLine, "DESCENDANT"));
                 }
-                // نسحب كل أجزاء الـ simpleSelectorSeq ونضيفها مباشرة
-                addSimpleSelectorParts((CSSParser.SimpleSelectorSeqContext) child, selectorNode);
+
+                addSimpleSelectorParts(
+                        (CSSParser.SimpleSelectorSeqContext) child,
+                        selectorNode
+                );
+
                 hasFirstSeq = true;
                 sawCombinator = false;
+
             } else if (child instanceof CSSParser.CombinatorContext) {
                 selectorNode.addChild(visit(child));
                 sawCombinator = true;
             }
         }
+
         return selectorNode;
     }
 
-    // دالة مساعدة تفرّغ typeSelector و selectorPart جوا CSSSelectorNode
-    private void addSimpleSelectorParts(CSSParser.SimpleSelectorSeqContext seqCtx, CSSSelectorNode selectorNode) {
+    private void addSimpleSelectorParts(
+            CSSParser.SimpleSelectorSeqContext seqCtx,
+            CSSSelectorNode selectorNode) {
+
         if (seqCtx.typeSelector() != null) {
             selectorNode.addChild(visit(seqCtx.typeSelector()));
         }
+
         for (CSSParser.SelectorPartContext partCtx : seqCtx.selectorPart()) {
             selectorNode.addChild(visit(partCtx));
         }
     }
 
-    // 2. اسم العنصر أو النجمة (div أو *)
     @Override
     public ASTNode visitTypeSelector(CSSParser.TypeSelectorContext ctx) {
         int line = ctx.getStart().getLine();
         String text = ctx.getText();
-        String type = "*".equals(text) ? "UNIVERSAL" : "TYPE";
-        return new CSSSelectorPartNode(line, type, type);
+
+        String type = ("*".equals(text) || text.endsWith("|*"))
+                ? "UNIVERSAL"
+                : "TYPE";
+
+        return new CSSSelectorPartNode(line, type, text);
     }
 
-    // 3. الروابط الصريحة (> و + و ~)
     @Override
     public ASTNode visitCombinator(CSSParser.CombinatorContext ctx) {
         int line = ctx.getStart().getLine();
         String symbol = ctx.getText();
+
         String type;
+
         switch (symbol) {
             case ">":
                 type = "CHILD";
@@ -74,45 +88,71 @@ public class CSSASTVisitor extends CSSParserBaseVisitor<ASTNode> {
             default:
                 type = symbol;
         }
+
         return new CSSCombinatorNode(line, type);
     }
 
-    // 4. الـ Labels الخمسة تبعات selectorPart
     @Override
     public ASTNode visitIdSelector(CSSParser.IdSelectorContext ctx) {
-        return new CSSSelectorPartNode(ctx.getStart().getLine(), "ID", "#" + ctx.IDENT().getText());
+        return new CSSSelectorPartNode(
+                ctx.getStart().getLine(),
+                "ID",
+                "#" + ctx.IDENT().getText()
+        );
     }
 
     @Override
     public ASTNode visitClassSelector(CSSParser.ClassSelectorContext ctx) {
-        return new CSSSelectorPartNode(ctx.getStart().getLine(), "CLASS", "." + ctx.IDENT().getText());
+        return new CSSSelectorPartNode(
+                ctx.getStart().getLine(),
+                "CLASS",
+                "." + ctx.IDENT().getText()
+        );
     }
 
     @Override
-    public ASTNode visitAttributeSelector(CSSParser.AttributeSelectorContext ctx) {
-        return new CSSSelectorPartNode(ctx.getStart().getLine(), "ATTRIBUTE", ctx.getText());
+    public ASTNode visitAttributeSelector(
+            CSSParser.AttributeSelectorContext ctx) {
+
+        return new CSSSelectorPartNode(
+                ctx.getStart().getLine(),
+                "ATTRIBUTE",
+                ctx.getText()
+        );
     }
 
     @Override
-    public ASTNode visitFunctionalPseudoSelector(CSSParser.FunctionalPseudoSelectorContext ctx) {
-        return new CSSSelectorPartNode(ctx.getStart().getLine(), "FUNCTIONAL_PSEUDO", ctx.getText());
-    }
+    public ASTNode visitFunctionalPseudoSelector(
+            CSSParser.FunctionalPseudoSelectorContext ctx) {
 
-    @Override
+        return new CSSSelectorPartNode(
+                ctx.getStart().getLine(),
+                "FUNCTIONAL_PSEUDO",
+                ctx.getText()
+        );
+    }@Override
     public ASTNode visitPseudoSelector(CSSParser.PseudoSelectorContext ctx) {
-        return new CSSSelectorPartNode(ctx.getStart().getLine(), "PSEUDO", ctx.getText());
+        return new CSSSelectorPartNode(
+                ctx.getStart().getLine(),
+                "PSEUDO",
+                ctx.getText()
+        );
     }
 
     @Override
     public ASTNode visitStylesheet(CSSParser.StylesheetContext ctx) {
         int line = ctx.getStart().getLine();
-        CSSStylesheetNode styleNode = new CSSStylesheetNode("CSSStylesheetNode", line);
 
-        for (CSSParser.StyleRuleContext rule : ctx.styleRule()) {
-            styleNode.addChild(visit(rule));
-        }
-        for (CSSParser.AtRuleContext rule : ctx.atRule()) {
-            styleNode.addChild(visit(rule));
+        CSSStylesheetNode styleNode =
+                new CSSStylesheetNode("CSSStylesheetNode", line);
+
+        // الحفاظ على ترتيب القواعد الأصلي داخل الملف
+        for (ParseTree child : ctx.children) {
+            if (child instanceof CSSParser.StyleRuleContext
+                    || child instanceof CSSParser.AtRuleContext) {
+
+                styleNode.addChild(visit(child));
+            }
         }
 
         return styleNode;
@@ -124,30 +164,100 @@ public class CSSASTVisitor extends CSSParserBaseVisitor<ASTNode> {
         CSSStyleRuleNode styleRule = new CSSStyleRuleNode(line);
 
         if (ctx.selectorList() != null) {
-            for (CSSParser.SelectorContext rule : ctx.selectorList().selector()) {
-                styleRule.addChild(visit(rule));
+            for (CSSParser.SelectorContext selector
+                    : ctx.selectorList().selector()) {
+
+                styleRule.addChild(visit(selector));
             }
         }
+
         if (ctx.declarationList() != null) {
-            for (CSSParser.DeclarationContext rule : ctx.declarationList().declaration()) {
-                styleRule.addChild(visit(rule));
+            for (CSSParser.DeclarationContext declaration
+                    : ctx.declarationList().declaration()) {
+
+                styleRule.addChild(visit(declaration));
             }
         }
+
         return styleRule;
     }
+
     @Override
     public ASTNode visitDeclaration(CSSParser.DeclarationContext ctx) {
         int line = ctx.getStart().getLine();
-        String property = ctx.property() != null ? ctx.property().getText() : "";
-        String value = ctx.value() != null ? ctx.value().getText().trim() : "";
+
+        String property = ctx.property() != null
+                ? ctx.property().getText()
+                : "";
+
+        String value = ctx.value() != null
+                ? ctx.value().getText().trim()
+                : "";
+
         boolean important = ctx.IMPORTANT() != null;
 
-        return new CSSDeclarationNode(property, value, important, line, property);
+        return new CSSDeclarationNode(
+                property,
+                value,
+                important,
+                line,
+                property
+        );
     }
-    private ASTNode createAtRuleNode(ParserRuleContext ctx, String ruleName) {
+
+    private ASTNode createAtRuleNode(
+            ParserRuleContext ctx,
+            String ruleName) {
+
         int line = ctx.getStart().getLine();
         String ruleData = ctx.getText();
-        return new CSSAtRuleNode(ruleName, ruleData, line);
+
+        CSSAtRuleNode atRuleNode =
+                new CSSAtRuleNode(ruleName, ruleData, line);
+
+        // إضافة القواعد والتصريحات الداخلية كأبناء للعقدة
+        if (ctx.children != null) {
+            for (ParseTree child : ctx.children) {
+
+                if (child instanceof CSSParser.StyleRuleContext
+                        || child instanceof CSSParser.AtRuleContext) {
+
+                    atRuleNode.addChild(visit(child));
+
+                } else if (child instanceof CSSParser.DeclarationListContext) {
+
+                    CSSParser.DeclarationListContext declarationList =
+                            (CSSParser.DeclarationListContext) child;
+
+                    for (CSSParser.DeclarationContext declaration
+                            : declarationList.declaration()) {
+
+                        atRuleNode.addChild(visit(declaration));
+                    }
+
+                } else if (child instanceof CSSParser.KeyframeBlockContext) {
+
+                    CSSParser.KeyframeBlockContext keyframeBlock =
+                            (CSSParser.KeyframeBlockContext) child;
+
+                    CSSAtRuleNode keyframeNode = new CSSAtRuleNode(
+                            "keyframe",
+                            keyframeBlock.getText(),
+                            keyframeBlock.getStart().getLine()
+                    );
+
+                    if (keyframeBlock.declarationList() != null) {
+                        for (CSSParser.DeclarationContext declaration
+                                : keyframeBlock.declarationList().declaration()) {
+
+                            keyframeNode.addChild(visit(declaration));
+                        }
+                    }
+
+                    atRuleNode.addChild(keyframeNode);
+                }
+            }
+        }return atRuleNode;
     }
 
     @Override
@@ -186,7 +296,9 @@ public class CSSASTVisitor extends CSSParserBaseVisitor<ASTNode> {
     }
 
     @Override
-    public ASTNode visitLayerDeclaration(CSSParser.LayerDeclarationContext ctx) {
+    public ASTNode visitLayerDeclaration(
+            CSSParser.LayerDeclarationContext ctx) {
+
         return createAtRuleNode(ctx, "@layer");
     }
 

@@ -6,6 +6,7 @@ import org.antlr.v4.runtime.*;
 import org.antlr.v4.runtime.tree.ParseTree;
 import visitor.CSSASTVisitor;
 import visitor.HTMLASTVisitor;
+import visitor.JavaASTVisitor;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -173,6 +174,14 @@ public class Main {
         ParseTree tree = parser.compilationUnit();
 
         printResults(tokens, lexerErrors, parserErrors, tree);
+        if (lexerErrors.getCount() == 0 && parserErrors.getCount() == 0) {
+            JavaASTVisitor visitor = new JavaASTVisitor();
+            ASTNode astRoot = visitor.visit(tree);
+
+            System.out.println("\n========== AST TREE ==========");
+            ASTPrinter printer = new ASTPrinter();
+            printer.print(astRoot);
+        }
     }
 
     // ==========================================
