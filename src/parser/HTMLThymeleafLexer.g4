@@ -1,4 +1,3 @@
-
 lexer grammar HTMLThymeleafLexer;
 
 @header {

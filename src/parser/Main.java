@@ -1,11 +1,21 @@
 package parser;
 
+import ast.ASTNode;
+import ast.ASTPrinter;
 import org.antlr.v4.runtime.*;
 import org.antlr.v4.runtime.tree.ParseTree;
+import visitor.CSSASTVisitor;
+import visitor.HTMLASTVisitor;
+import visitor.JavaASTVisitor;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
 
 public class Main {
 
@@ -16,19 +26,19 @@ public class Main {
 
         @Override
         public void syntaxError(
-                Recognizer<?, ?> recognizer,
-                Object offendingSymbol,
-                int line,
-                int charPositionInLine,
-                String msg,
-                RecognitionException e
+            Recognizer<?, ?> recognizer,
+            Object offendingSymbol,
+            int line,
+            int charPositionInLine,
+            String msg,
+            RecognitionException e
         ) {
             count++;
 
             System.out.println(
-                    "Syntax error at line " + line +
-                            ", column " + charPositionInLine +
-                            ": " + msg
+                "Syntax error at line " + line +
+                    ", column " + charPositionInLine +
+                    ": " + msg
             );
         }
 
@@ -40,55 +50,97 @@ public class Main {
     public static void main(String[] args) {
 
         if (args.length == 0) {
-            System.out.println("Usage: java parser.Main <file-path>");
+            System.out.println("Usage: java parser.Main <file-or-folder-path>");
             System.out.println("Supported extensions: .java, .html, .htm, .css");
             return;
         }
 
-        Path filePath = Path.of(args[0]);
+        Path target = Path.of(args[0]);
 
-        if (!Files.exists(filePath)) {
-            System.out.println("File not found: " + filePath);
+        if (!Files.exists(target)) {
+            System.out.println("File not found: " + target);
             return;
         }
 
         try {
-            String sourceCode = Files.readString(
-                    filePath,
-                    StandardCharsets.UTF_8
-            );
-
-            String fileName = filePath.getFileName()
-                    .toString()
-                    .toLowerCase();
-
-            System.out.println("==================================");
-            System.out.println("File: " + filePath);
-            System.out.println("==================================");
-
-            if (fileName.endsWith(".java")) {
-
-                analyzeJava(sourceCode);
-
-            } else if (
-                    fileName.endsWith(".html") ||
-                            fileName.endsWith(".htm")
-            ) {
-
-                analyzeHTML(sourceCode);
-
-            } else if (fileName.endsWith(".css")) {
-
-                analyzeCSS(sourceCode);
-
-            } else {
-
-                System.out.println("Unsupported file extension.");
+            if (Files.isDirectory(target)) {
+                analyzeFolder(target);
+                return;
             }
+
+            analyzeSingleFile(target);
 
         } catch (Exception e) {
             System.out.println("Error while reading or analyzing file:");
             e.printStackTrace();
+        }
+    }
+
+    private static void analyzeFolder(Path root) throws IOException {
+        List<Path> allFiles = new ArrayList<>();
+        allFiles.addAll(files(root, ".java"));
+        allFiles.addAll(files(root, ".css"));
+        allFiles.addAll(files(root, ".html"));
+        allFiles.addAll(files(root, ".htm"));
+
+        if (allFiles.isEmpty()) {
+            System.out.println("No supported files found in: " + root);
+            return;
+        }
+
+        for (Path file : allFiles) {
+            analyzeSingleFile(file);
+        }
+    }
+
+    private static List<Path> files(Path root, String ext) throws IOException {
+        if (root == null || !Files.isDirectory(root)) {
+            return List.of();
+        }
+
+        String normalizedExt = ext.startsWith(".") ? ext.toLowerCase() : ("." + ext.toLowerCase());
+
+        try (Stream<Path> walk = Files.walk(root)) {
+            return walk
+                .filter(Files::isRegularFile)
+                .filter(p -> p.getFileName().toString().toLowerCase().endsWith(normalizedExt))
+                .sorted(Comparator.comparing(p -> root.relativize(p).toString().replace('\\', '/')))
+                .toList();
+        }
+    }
+
+    private static void analyzeSingleFile(Path filePath) throws IOException {
+        String sourceCode = Files.readString(
+            filePath,
+            StandardCharsets.UTF_8
+        );
+
+        String fileName = filePath.getFileName()
+            .toString()
+            .toLowerCase();
+
+        System.out.println("==================================");
+        System.out.println("File: " + filePath);
+        System.out.println("==================================");
+
+        if (fileName.endsWith(".java")) {
+
+            analyzeJava(sourceCode);
+
+        } else if (
+            fileName.endsWith(".html") ||
+                fileName.endsWith(".htm")
+        ) {
+
+            analyzeHTML(sourceCode);
+
+        } else if (fileName.endsWith(".css")) {
+
+            analyzeCSS(sourceCode);
+
+        } else {
+
+            System.out.println("Unsupported file extension.");
         }
     }
 
@@ -105,7 +157,7 @@ public class Main {
         ErrorCounter parserErrors = new ErrorCounter();
 
         JavaLexer lexer = new JavaLexer(
-                CharStreams.fromString(sourceCode)
+            CharStreams.fromString(sourceCode)
         );
 
         lexer.removeErrorListeners();
@@ -122,6 +174,14 @@ public class Main {
         ParseTree tree = parser.compilationUnit();
 
         printResults(tokens, lexerErrors, parserErrors, tree);
+        if (lexerErrors.getCount() == 0 && parserErrors.getCount() == 0) {
+            JavaASTVisitor visitor = new JavaASTVisitor();
+            ASTNode astRoot = visitor.visit(tree);
+
+            System.out.println("\n========== AST TREE ==========");
+            ASTPrinter printer = new ASTPrinter();
+            printer.print(astRoot);
+        }
     }
 
     // ==========================================
@@ -137,7 +197,7 @@ public class Main {
         ErrorCounter parserErrors = new ErrorCounter();
 
         HTMLThymeleafLexer lexer = new HTMLThymeleafLexer(
-                CharStreams.fromString(sourceCode)
+            CharStreams.fromString(sourceCode)
         );
 
         lexer.removeErrorListeners();
@@ -153,6 +213,14 @@ public class Main {
         ParseTree tree = parser.document();
 
         printResults(tokens, lexerErrors, parserErrors, tree);
+        if (lexerErrors.getCount() == 0 && parserErrors.getCount() == 0) {
+            HTMLASTVisitor visitor = new HTMLASTVisitor();
+            ASTNode astRoot = visitor.visit(tree);
+
+            System.out.println("\n========== AST TREE ==========");
+            ASTPrinter printer = new ASTPrinter();
+            printer.print(astRoot);
+        }
     }
 
     // ==========================================
@@ -168,7 +236,7 @@ public class Main {
         ErrorCounter parserErrors = new ErrorCounter();
 
         CSSLexer lexer = new CSSLexer(
-                CharStreams.fromString(sourceCode)
+            CharStreams.fromString(sourceCode)
         );
 
         lexer.removeErrorListeners();
@@ -185,6 +253,14 @@ public class Main {
         ParseTree tree = parser.stylesheet();
 
         printResults(tokens, lexerErrors, parserErrors, tree);
+        if (lexerErrors.getCount() == 0 && parserErrors.getCount() == 0) {
+            CSSASTVisitor visitor = new CSSASTVisitor();
+            ASTNode astRoot = visitor.visit(tree);
+
+            System.out.println("\n========== AST TREE ==========");
+            ASTPrinter printer = new ASTPrinter();
+            printer.print(astRoot);
+        }
     }
 
     // ==========================================
@@ -192,17 +268,17 @@ public class Main {
     // ==========================================
 
     private static void printResults(
-            CommonTokenStream tokens,
-            ErrorCounter lexerErrors,
-            ErrorCounter parserErrors,
-            ParseTree tree
+        CommonTokenStream tokens,
+        ErrorCounter lexerErrors,
+        ErrorCounter parserErrors,
+        ParseTree tree
     ) {
 
         int tokenCount = tokens.getTokens().size();
 
         // استثناء EOF من عدد الـ Tokens
         if (tokenCount > 0 &&
-                tokens.getTokens().get(tokenCount - 1).getType() == Token.EOF) {
+            tokens.getTokens().get(tokenCount - 1).getType() == Token.EOF) {
             tokenCount--;
         }
 
@@ -219,7 +295,7 @@ public class Main {
         System.out.println("\n========== FINAL STATUS ==========");
 
         if (lexerErrors.getCount() == 0 &&
-                parserErrors.getCount() == 0) {
+            parserErrors.getCount() == 0) {
 
             System.out.println("Parsing completed successfully.");
 
