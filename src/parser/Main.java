@@ -22,9 +22,34 @@ import semantic.css.CSSSemanticAnalyzer;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import semantic.core.AnalysisContext;
+import semantic.symbols.SymbolTable;
+import semantic.thymeleaf.ThymeleafScopeBuilder;
+import semantic.thymeleaf.ThymeleafSemanticAnalyzer;
+import java.util.Set;
+import semantic.thymeleaf.ModelAttributeCollector;
 
 public class Main {
+    private static boolean isJavaGrammarFixture(Path root, Path file) {
+        Path relative = root.relativize(file);
 
+        // When analyzing the tests directory directly
+        if (root.getFileName() != null
+                && root.getFileName().toString().equalsIgnoreCase("tests")) {
+            return relative.getNameCount() >= 2
+                    && relative.getName(0).toString().equalsIgnoreCase("java");
+        }
+
+        // When analyzing the project root
+        for (int i = 0; i < relative.getNameCount() - 1; i++) {
+            if (relative.getName(i).toString().equalsIgnoreCase("tests")
+                    && relative.getName(i + 1).toString().equalsIgnoreCase("java")) {
+                return true;
+            }
+        }
+
+        return false;
+    }
     // عدّ أخطاء Lexer و Parser
     private static class ErrorCounter extends BaseErrorListener {
 
@@ -105,33 +130,69 @@ public class Main {
 
         Map<Path, ASTNode> javaCompilationUnits = new LinkedHashMap<>();
 
+        // Phase 1: Analyze Java files
         for (Path file : allFiles) {
-            ASTNode astRoot = analyzeSingleFile(file);
+            if (file.getFileName().toString().toLowerCase().endsWith(".java")) {
+                ASTNode astRoot = analyzeSingleFile(file);
 
-            if (astRoot != null &&
-                    file.getFileName().toString().toLowerCase().endsWith(".java")) {
-                javaCompilationUnits.put(file, astRoot);
+                if (astRoot != null && !isJavaGrammarFixture(root, file)) {
+                    javaCompilationUnits.put(file, astRoot);
+                }
             }
         }
 
+        // Collect Spring Model attributes
+        Set<String> modelAttributes =
+                new ModelAttributeCollector().collect(javaCompilationUnits.values());
+
+        System.out.println("\nModel attributes: " + modelAttributes);
+
+        // Phase 2: Analyze HTML and CSS files
+        for (Path file : allFiles) {
+            String name = file.getFileName().toString().toLowerCase();
+
+            if (name.endsWith(".html") || name.endsWith(".htm")) {
+                ASTNode astRoot = analyzeHTML(
+                        Files.readString(file, StandardCharsets.UTF_8)
+                );
+
+                if (astRoot != null) {
+                    runThymeleafSemanticAnalysis(
+                            astRoot,
+                            file.toString(),
+                            modelAttributes
+                    );
+                }
+
+            } else if (name.endsWith(".css")) {
+                analyzeSingleFile(file);
+            }
+        }
+
+        // Run Java semantic analysis
         runJavaSemanticAnalysis(javaCompilationUnits);
     }
+
     private static List<Path> files(Path root, String ext) throws IOException {
         if (root == null || !Files.isDirectory(root)) {
             return List.of();
         }
 
-        String normalizedExt = ext.startsWith(".") ? ext.toLowerCase() : ("." + ext.toLowerCase());
+        String normalizedExt = ext.startsWith(".")
+                ? ext.toLowerCase()
+                : ("." + ext.toLowerCase());
 
         try (Stream<Path> walk = Files.walk(root)) {
             return walk
-                .filter(Files::isRegularFile)
-                .filter(p -> p.getFileName().toString().toLowerCase().endsWith(normalizedExt))
-                .sorted(Comparator.comparing(p -> root.relativize(p).toString().replace('\\', '/')))
-                .toList();
+                    .filter(Files::isRegularFile)
+                    .filter(p -> p.getFileName().toString()
+                            .toLowerCase().endsWith(normalizedExt))
+                    .sorted(Comparator.comparing(
+                            p -> root.relativize(p).toString().replace('\\', '/')
+                    ))
+                    .toList();
         }
     }
-
     private static ASTNode analyzeSingleFile(Path filePath) throws IOException {
         String sourceCode = Files.readString(
             filePath,
@@ -152,7 +213,17 @@ public class Main {
         } else if (fileName.endsWith(".html") ||
                 fileName.endsWith(".htm")) {
 
-            analyzeHTML(sourceCode);
+            ASTNode astRoot = analyzeHTML(sourceCode);
+
+            if (astRoot != null) {
+                runThymeleafSemanticAnalysis(
+                        astRoot,
+                        filePath.toString(),
+                        Set.of()
+                );
+            }
+
+            return astRoot;
 
         } else if (fileName.endsWith(".css")) {
 
@@ -215,8 +286,7 @@ public class Main {
     // HTML ANALYSIS
     // ==========================================
 
-    private static void analyzeHTML(String sourceCode) {
-
+    private static ASTNode analyzeHTML(String sourceCode) {
         System.out.println("\nLanguage: HTML / Thymeleaf");
         System.out.println("----------------------------------");
 
@@ -247,9 +317,51 @@ public class Main {
             System.out.println("\n========== AST TREE ==========");
             ASTPrinter printer = new ASTPrinter();
             printer.print(astRoot);
-        }
-    }
 
+            return astRoot;
+        }
+        return null;
+    }
+    private static void runThymeleafSemanticAnalysis(
+            ASTNode astRoot,
+            String filePath,
+            Set<String> knownModelAttributes
+    ) {
+        System.out.println("\n========== THYMELEAF SEMANTIC ANALYSIS ==========");
+
+        AnalysisContext context = new AnalysisContext();
+
+        SymbolTable symbolTable = new SymbolTable();
+
+        ThymeleafScopeBuilder scopeBuilder =
+                new ThymeleafScopeBuilder(symbolTable, context);
+
+        scopeBuilder.build(astRoot, filePath);
+
+        ThymeleafSemanticAnalyzer analyzer =
+                new ThymeleafSemanticAnalyzer(
+                        scopeBuilder,
+                        context,
+                        knownModelAttributes
+                );
+
+        analyzer.analyze(astRoot, filePath);
+
+        SemanticAnalysisResult result =
+                new SemanticAnalysisResult(
+                        context.getDiagnosticCollector()
+                );
+
+        for (var diagnostic : result.getDiagnostics()) {
+            System.out.println(diagnostic);
+        }
+
+        System.out.println("----------------------------------");
+        System.out.println("Errors: " + result.getErrorCount());
+        System.out.println("Warnings: " + result.getWarningCount());
+        System.out.println("Status: " +
+                (result.isSuccessful() ? "SUCCESS" : "FAILED"));
+    }
     // ==========================================
     // CSS ANALYSIS
     // ==========================================
