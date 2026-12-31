@@ -1,0 +1,125 @@
+package semantic.thymeleaf;
+
+import ast.html.HTMLDocumentNode;
+import ast.html.HTMLElementNode;
+import ast.html.ThymeleafEachNode;
+import ast.html.ThymeleafExpressionNode;
+import semantic.core.AnalysisContext;
+import semantic.core.DiagnosticCode;
+import semantic.symbols.SymbolTable;
+
+import java.util.Set;
+
+public class ThymeleafSemanticAnalyzerTest {
+
+    public static void main(String[] args) {
+        testValidModelAttribute();
+        testLoopVariableResolution();
+        testUnresolvedVariable();
+
+        System.out.println(
+                "All ThymeleafSemanticAnalyzer tests passed."
+        );
+    }
+
+    private static void testValidModelAttribute() {
+        AnalysisContext context = new AnalysisContext();
+        HTMLDocumentNode root = new HTMLDocumentNode(1);
+
+        HTMLElementNode element =
+                new HTMLElementNode(2, false, "h1");
+
+        element.addChild(new ThymeleafExpressionNode(
+                2, "${pageTitle}", "VARIABLE"
+        ));
+
+        root.addChild(element);
+
+        analyze(root, context, Set.of("pageTitle"));
+
+        check(!context.getDiagnosticCollector().hasErrors(),
+                "Known model attribute is resolved");
+    }
+
+    private static void testLoopVariableResolution() {
+        AnalysisContext context = new AnalysisContext();
+        HTMLDocumentNode root = new HTMLDocumentNode(1);
+
+        HTMLElementNode loop =
+                new HTMLElementNode(2, false, "div");
+
+        loop.addChild(new ThymeleafEachNode(
+                2, "item", "${products}"
+        ));
+
+        HTMLElementNode child =
+                new HTMLElementNode(3, false, "span");
+
+        child.addChild(new ThymeleafExpressionNode(
+                3, "${item.name}", "VARIABLE"
+        ));
+
+        loop.addChild(child);
+        root.addChild(loop);
+
+        analyze(root, context, Set.of("products"));
+
+        check(!context.getDiagnosticCollector().hasErrors(),
+                "Loop variable is resolved inside loop");
+    }
+
+    private static void testUnresolvedVariable() {
+        AnalysisContext context = new AnalysisContext();
+        HTMLDocumentNode root = new HTMLDocumentNode(1);
+
+        HTMLElementNode element =
+                new HTMLElementNode(2, false, "span");
+
+        element.addChild(new ThymeleafExpressionNode(
+                2, "${unknownVariable}", "VARIABLE"
+        ));
+
+        root.addChild(element);
+
+        analyze(root, context, Set.of());
+
+        check(
+                context.getDiagnosticCollector()
+                        .getDiagnostics()
+                        .stream()
+                        .anyMatch(d -> d.getCode()
+                                == DiagnosticCode.UNRESOLVED_THYMELEAF_VARIABLE),
+                "Unknown variable is reported"
+        );
+    }
+
+    private static void analyze(
+            HTMLDocumentNode root,
+            AnalysisContext context,
+            Set<String> modelAttributes
+    ) {
+        SymbolTable symbolTable = new SymbolTable();
+
+        ThymeleafScopeBuilder scopeBuilder =
+                new ThymeleafScopeBuilder(symbolTable, context);
+
+        scopeBuilder.build(root, "test.html");
+
+        ThymeleafSemanticAnalyzer analyzer =
+                new ThymeleafSemanticAnalyzer(
+                        scopeBuilder,
+                        context,
+                        modelAttributes
+                );
+
+        analyzer.analyze(root, "test.html");
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError("FAILED: " + message);
+        }
+
+        System.out.println("PASSED: " + message);
+    }
+}

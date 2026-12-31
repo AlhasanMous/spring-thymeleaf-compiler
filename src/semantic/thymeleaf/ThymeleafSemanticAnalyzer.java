@@ -1,0 +1,160 @@
+package semantic.thymeleaf;
+
+import ast.ASTNode;
+import ast.html.ThymeleafEachNode;
+import ast.html.ThymeleafExpressionNode;
+import semantic.core.AnalysisContext;
+import semantic.core.DiagnosticCode;
+import semantic.core.DiagnosticSeverity;
+import semantic.symbols.Scope;
+
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class ThymeleafSemanticAnalyzer {
+
+    private static final Pattern VARIABLE_EXPRESSION =
+            Pattern.compile("(\\$|\\*)\\{([^{}]*)}");
+
+    private static final Pattern ROOT_VARIABLE =
+            Pattern.compile("^\\s*([a-zA-Z_$][a-zA-Z0-9_$]*)");
+
+    private final ThymeleafScopeBuilder scopeBuilder;
+    private final AnalysisContext context;
+    private final Set<String> knownModelAttributes;
+
+    public ThymeleafSemanticAnalyzer(
+            ThymeleafScopeBuilder scopeBuilder,
+            AnalysisContext context,
+            Set<String> knownModelAttributes
+    ) {
+        this.scopeBuilder = Objects.requireNonNull(scopeBuilder);
+        this.context = Objects.requireNonNull(context);
+        this.knownModelAttributes =
+                Set.copyOf(Objects.requireNonNull(knownModelAttributes));
+    }
+
+    public void analyze(ASTNode root, String filePath) {
+        Objects.requireNonNull(root);
+        visit(root, filePath);
+    }
+
+    private void visit(ASTNode node, String filePath) {
+
+        if (node instanceof ThymeleafEachNode eachNode) {
+            analyzeEach(eachNode, filePath);
+        }
+
+        if (node instanceof ThymeleafExpressionNode expressionNode) {
+            analyzeExpression(
+                    expressionNode.getRawText(),
+                    scopeBuilder.getScope(expressionNode),
+                    filePath,
+                    expressionNode.getLineNumber()
+            );
+        }
+
+        for (ASTNode child : node.getChildren()) {
+            visit(child, filePath);
+        }
+    }
+
+    private void analyzeEach(
+            ThymeleafEachNode eachNode,
+            String filePath
+    ) {
+        String variableName = eachNode.getVariableName();
+
+        if (variableName == null
+                || !variableName.trim().matches("[a-zA-Z_$][a-zA-Z0-9_$]*")) {
+            context.report(
+                    DiagnosticCode.INVALID_THYMELEAF_EXPRESSION,
+                    DiagnosticSeverity.ERROR,
+                    "Invalid th:each variable name: " + variableName,
+                    filePath,
+                    eachNode.getLineNumber()
+            );
+        }
+
+        Scope eachScope = scopeBuilder.getScope(eachNode);
+        Scope parentScope = eachScope == null
+                ? null
+                : eachScope.getParent();
+
+        analyzeExpression(
+                eachNode.getIterableExpression(),
+                parentScope,
+                filePath,
+                eachNode.getLineNumber()
+        );
+    }
+
+    private void analyzeExpression(
+            String rawExpression,
+            Scope scope,
+            String filePath,
+            int lineNumber
+    ) {
+        if (rawExpression == null || rawExpression.isBlank()) {
+            return;
+        }
+
+        if (hasMalformedExpression(rawExpression)) {
+            context.report(
+                    DiagnosticCode.INVALID_THYMELEAF_EXPRESSION,
+                    DiagnosticSeverity.ERROR,
+                    "Malformed Thymeleaf variable expression: "
+                            + rawExpression,
+                    filePath,
+                    lineNumber
+            );
+            return;
+        }
+
+        Matcher matcher = VARIABLE_EXPRESSION.matcher(rawExpression);
+
+        while (matcher.find()) {
+            String expressionBody = matcher.group(2).trim();
+
+            Matcher rootMatcher = ROOT_VARIABLE.matcher(expressionBody);
+
+            if (!rootMatcher.find()) {
+                continue;
+            }
+
+            String variableName = rootMatcher.group(1);
+
+            boolean knownModelAttribute =
+                    knownModelAttributes.contains(variableName);
+
+            boolean knownScopedVariable =
+                    scope != null && scope.resolve(variableName).isPresent();
+
+            if (!knownModelAttribute && !knownScopedVariable) {
+                context.report(
+                        DiagnosticCode.UNRESOLVED_THYMELEAF_VARIABLE,
+                        DiagnosticSeverity.ERROR,
+                        "Unresolved Thymeleaf variable: " + variableName,
+                        filePath,
+                        lineNumber
+                );
+            }
+        }
+    }
+
+    private boolean hasMalformedExpression(String expression) {
+        for (int i = 0; i < expression.length() - 1; i++) {
+            boolean variableStart =
+                    expression.startsWith("${", i)
+                            || expression.startsWith("*{", i);
+
+            if (variableStart && expression.indexOf('}', i + 2) == -1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
