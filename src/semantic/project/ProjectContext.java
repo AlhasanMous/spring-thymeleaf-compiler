@@ -8,9 +8,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-
+import java.util.ArrayList;
+import java.util.List;
 public final class ProjectContext {
 
+    private final List<RouteCollector.Route> routes = new ArrayList<>();
     private final Path projectRoot;
 
     private final Map<Path, ASTNode> javaCompilationUnits =
@@ -79,5 +81,14 @@ public final class ProjectContext {
         }
 
         return path.toAbsolutePath().normalize();
+    }
+    public void addRoutes(List<RouteCollector.Route> routes) {
+        if (routes != null) {
+            this.routes.addAll(routes);
+        }
+    }
+
+    public List<RouteCollector.Route> getRoutes() {
+        return Collections.unmodifiableList(routes);
     }
 }

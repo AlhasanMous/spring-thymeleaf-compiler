@@ -15,6 +15,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import semantic.project.RouteCollector;
+
 import java.util.stream.Stream;
 import semantic.SemanticAnalysisResult;
 import semantic.java.JavaProjectSemanticAnalyzer;
@@ -148,7 +150,30 @@ public class Main {
                 );
 
         projectContext.addModelAttributes(modelAttributes);
+// Phase 2.1: Collect Routes
+        List<RouteCollector.Route> routes =
+                new RouteCollector().collect(
+                        projectContext.getJavaCompilationUnits().values()
+                );
+        projectContext.addRoutes(routes);
+        System.out.println("\n========== EXTRACTED ROUTES ==========");
 
+        if (routes.isEmpty()) {
+            System.out.println("No routes found.");
+        } else {
+            for (RouteCollector.Route route : routes) {
+                System.out.printf(
+                        "%s %s -> %s.%s (line %d)%n",
+                        route.httpMethod(),
+                        route.path(),
+                        route.controllerName(),
+                        route.methodName(),
+                        route.lineNumber()
+                );
+            }
+        }
+
+        System.out.println("Total routes: " + routes.size());
         System.out.println("\nModel attributes: " +
                 projectContext.getModelAttributes());
 
@@ -191,6 +216,8 @@ public class Main {
                 projectContext.getCssStylesheets().size());
         System.out.println("Model attributes: " +
                 projectContext.getModelAttributes().size());
+        System.out.println("Routes: " +
+                projectContext.getRoutes().size());
     }
 
         // Run Java semantic analysis
