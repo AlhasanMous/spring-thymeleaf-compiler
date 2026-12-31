@@ -3,12 +3,17 @@ package ast.html;
 import ast.HTMLNode;
 
 public class ThymeleafAttributeNode extends HTMLNode {
-    private final String name ;
-    private final String rawValue ;
+    private final String name;
+    private final String rawValue;
+
     public ThymeleafAttributeNode(int lineNumber, String name, String rawValue) {
         super("ThymeleafAttributeNode", lineNumber);
         this.name = name;
         this.rawValue = rawValue;
+    }
+
+    public String getName() {
+        return name;
     }
 
     public String getRawValue() {
@@ -19,6 +24,7 @@ public class ThymeleafAttributeNode extends HTMLNode {
     public String getNodeType() {
         return "ThymeleafAttribute";
     }
+
     @Override
     public String getDetails() {
         if (name == null || name.isBlank()) {
@@ -29,5 +35,4 @@ public class ThymeleafAttributeNode extends HTMLNode {
         }
         return name.trim() + "=\"" + rawValue.trim() + "\"";
     }
-
 }

@@ -8,7 +8,7 @@ public class HTMLElementNode extends HTMLNode {
 
     public HTMLElementNode(int lineNumber, boolean closing, String tagName) {
         super("HTMLElementNode", lineNumber);
-        this.closing = closing ;
+        this.closing = closing;
         this.tagName = tagName;
     }
 
@@ -16,10 +16,15 @@ public class HTMLElementNode extends HTMLNode {
         return closing;
     }
 
+    public String getTagName() {
+        return tagName;
+    }
+
     @Override
     public String getNodeType() {
         return "HTMLElement";
     }
+
     @Override
     public String getDetails() {
         if (tagName == null || tagName.isBlank()) {
