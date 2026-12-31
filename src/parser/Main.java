@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import semantic.SemanticAnalysisResult;
 import semantic.java.JavaProjectSemanticAnalyzer;
+import semantic.css.CSSSemanticAnalyzer;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -155,7 +156,7 @@ public class Main {
 
         } else if (fileName.endsWith(".css")) {
 
-            analyzeCSS(sourceCode);
+            return analyzeCSS(sourceCode, filePath.toString());
 
         } else {
             System.out.println("Unsupported file extension.");
@@ -253,7 +254,7 @@ public class Main {
     // CSS ANALYSIS
     // ==========================================
 
-    private static void analyzeCSS(String sourceCode) {
+    private static ASTNode analyzeCSS(String sourceCode, String filePath) {
 
         System.out.println("\nLanguage: CSS");
         System.out.println("----------------------------------");
@@ -261,10 +262,7 @@ public class Main {
         ErrorCounter lexerErrors = new ErrorCounter();
         ErrorCounter parserErrors = new ErrorCounter();
 
-        CSSLexer lexer = new CSSLexer(
-            CharStreams.fromString(sourceCode)
-        );
-
+        CSSLexer lexer = new CSSLexer(CharStreams.fromString(sourceCode));
         lexer.removeErrorListeners();
         lexer.addErrorListener(lexerErrors);
 
@@ -272,23 +270,39 @@ public class Main {
         tokens.fill();
 
         CSSParser parser = new CSSParser(tokens);
-
         parser.removeErrorListeners();
         parser.addErrorListener(parserErrors);
 
         ParseTree tree = parser.stylesheet();
 
         printResults(tokens, lexerErrors, parserErrors, tree);
-        if (lexerErrors.getCount() == 0 && parserErrors.getCount() == 0) {
-            CSSASTVisitor visitor = new CSSASTVisitor();
-            ASTNode astRoot = visitor.visit(tree);
 
-            System.out.println("\n========== AST TREE ==========");
-            ASTPrinter printer = new ASTPrinter();
-            printer.print(astRoot);
+        if (lexerErrors.getCount() != 0 || parserErrors.getCount() != 0) {
+            return null;
         }
-    }
 
+        CSSASTVisitor visitor = new CSSASTVisitor();
+        ASTNode astRoot = visitor.visit(tree);
+
+        System.out.println("\n========== AST TREE ==========");
+        new ASTPrinter().print(astRoot);
+
+        System.out.println("\n========== CSS SEMANTIC ANALYSIS ==========");
+
+        SemanticAnalysisResult result =
+                new CSSSemanticAnalyzer().analyze(astRoot, filePath);
+
+        for (var diagnostic : result.getDiagnostics()) {
+            System.out.println(diagnostic);
+        }
+
+        System.out.println("Errors: " + result.getErrorCount());
+        System.out.println("Warnings: " + result.getWarningCount());
+        System.out.println("Status: " +
+                (result.isSuccessful() ? "SUCCESS" : "FAILED"));
+
+        return astRoot;
+    }
 
     private static void runJavaSemanticAnalysis(
             Map<Path, ASTNode> compilationUnits
