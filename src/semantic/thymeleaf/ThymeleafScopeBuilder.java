@@ -76,7 +76,9 @@ public final class ThymeleafScopeBuilder {
 
             String variableName = eachNode.getVariableName();
 
-            if (variableName != null && !variableName.isBlank()) {
+            if (variableName != null
+                    && variableName.trim().matches(
+                    "[a-zA-Z_$][a-zA-Z0-9_$]*")) {
                 Symbol symbol = new Symbol(
                         variableName.trim(),
                         SymbolKind.LOOP_VARIABLE,

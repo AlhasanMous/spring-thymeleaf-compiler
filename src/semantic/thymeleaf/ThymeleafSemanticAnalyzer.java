@@ -87,6 +87,7 @@ public final class ThymeleafSemanticAnalyzer {
             String filePath
     ) {
         String variableName = eachNode.getVariableName();
+        String iterableExpression = eachNode.getIterableExpression();
 
         if (variableName == null
                 || !variableName.trim().matches(
@@ -101,6 +102,17 @@ public final class ThymeleafSemanticAnalyzer {
             );
         }
 
+        if (iterableExpression == null || iterableExpression.isBlank()) {
+            context.report(
+                    DiagnosticCode.INVALID_THYMELEAF_EXPRESSION,
+                    DiagnosticSeverity.ERROR,
+                    "Missing iterable expression in th:each",
+                    filePath,
+                    eachNode.getLineNumber()
+            );
+            return;
+        }
+
         Scope eachScope = scopeBuilder.getScope(eachNode);
 
         Scope parentScope = eachScope == null
@@ -108,14 +120,13 @@ public final class ThymeleafSemanticAnalyzer {
                 : eachScope.getParent();
 
         analyzeExpression(
-                eachNode.getIterableExpression(),
+                iterableExpression,
                 parentScope,
                 filePath,
                 eachNode.getLineNumber(),
                 false
         );
     }
-
     private void analyzeExpression(
             String rawExpression,
             Scope scope,

@@ -21,6 +21,10 @@ public class ThymeleafSemanticAnalyzerTest {
         testSelectionExpressionWithoutThObject();
         testOtherExpressionTypes();
         testMalformedOtherExpression();
+        testInvalidLoopVariable();
+        testMissingIterableExpression();
+        testLoopVariableDoesNotLeak();
+        testInvalidLoopVariableNotDefinedInScope();
 
         System.out.println("All ThymeleafSemanticAnalyzer tests passed.");
     }
@@ -40,7 +44,27 @@ public class ThymeleafSemanticAnalyzerTest {
         check(!context.getDiagnosticCollector().hasErrors(),
                 "Known model attribute is resolved");
     }
+    private static void testInvalidLoopVariableNotDefinedInScope() {
+        AnalysisContext context = new AnalysisContext();
+        HTMLDocumentNode root = new HTMLDocumentNode(1);
 
+        HTMLElementNode loop = new HTMLElementNode(2, false, "div");
+        ThymeleafEachNode eachNode =
+                new ThymeleafEachNode(2, "item-name", "${products}");
+
+        loop.addChild(eachNode);
+        root.addChild(loop);
+
+        SymbolTable symbolTable = new SymbolTable();
+        ThymeleafScopeBuilder scopeBuilder =
+                new ThymeleafScopeBuilder(symbolTable, context);
+
+        scopeBuilder.build(root, "test.html");
+
+        check(scopeBuilder.getScope(eachNode)
+                        .resolve("item-name").isEmpty(),
+                "Invalid loop variable is not defined in scope");
+    }
     private static void testLoopVariableResolution() {
         AnalysisContext context = new AnalysisContext();
         HTMLDocumentNode root = new HTMLDocumentNode(1);
@@ -172,6 +196,61 @@ public class ThymeleafSemanticAnalyzerTest {
                         .anyMatch(d -> d.getCode()
                                 == DiagnosticCode.INVALID_THYMELEAF_EXPRESSION),
                 "Malformed link expression is reported");
+    }
+
+
+    private static void testInvalidLoopVariable() {
+        AnalysisContext context = new AnalysisContext();
+        HTMLDocumentNode root = new HTMLDocumentNode(1);
+
+        HTMLElementNode loop = new HTMLElementNode(2, false, "div");
+        loop.addChild(new ThymeleafEachNode(2, "item-name", "${products}"));
+
+        root.addChild(loop);
+        analyze(root, context, Set.of("products"));
+
+        check(context.getDiagnosticCollector().getDiagnostics().stream()
+                        .anyMatch(d -> d.getCode()
+                                == DiagnosticCode.INVALID_THYMELEAF_EXPRESSION),
+                "Invalid loop variable is reported");
+    }
+
+    private static void testMissingIterableExpression() {
+        AnalysisContext context = new AnalysisContext();
+        HTMLDocumentNode root = new HTMLDocumentNode(1);
+
+        HTMLElementNode loop = new HTMLElementNode(2, false, "div");
+        loop.addChild(new ThymeleafEachNode(2, "item", ""));
+
+        root.addChild(loop);
+        analyze(root, context, Set.of());
+
+        check(context.getDiagnosticCollector().getDiagnostics().stream()
+                        .anyMatch(d -> d.getCode()
+                                == DiagnosticCode.INVALID_THYMELEAF_EXPRESSION),
+                "Missing iterable expression is reported");
+    }
+
+    private static void testLoopVariableDoesNotLeak() {
+        AnalysisContext context = new AnalysisContext();
+        HTMLDocumentNode root = new HTMLDocumentNode(1);
+
+        HTMLElementNode loop = new HTMLElementNode(2, false, "div");
+        loop.addChild(new ThymeleafEachNode(2, "item", "${products}"));
+        root.addChild(loop);
+
+        HTMLElementNode outside = new HTMLElementNode(3, false, "span");
+        outside.addChild(new ThymeleafExpressionNode(
+                3, "${item.name}", "VARIABLE"
+        ));
+        root.addChild(outside);
+
+        analyze(root, context, Set.of("products"));
+
+        check(context.getDiagnosticCollector().getDiagnostics().stream()
+                        .anyMatch(d -> d.getCode()
+                                == DiagnosticCode.UNRESOLVED_THYMELEAF_VARIABLE),
+                "Loop variable does not leak outside its scope");
     }
     private static void analyze(
             HTMLDocumentNode root,
