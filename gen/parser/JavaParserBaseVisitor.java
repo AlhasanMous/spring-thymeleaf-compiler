@@ -1,4 +1,4 @@
-// Generated from ./src/parser/JavaParser.g4 by ANTLR 4.13.2
+// Generated from src/parser/JavaParser.g4 by ANTLR 4.13.2
 
     package parser;
 

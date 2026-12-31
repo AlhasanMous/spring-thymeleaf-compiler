@@ -134,9 +134,8 @@ methodBody
     ;
 
 throwsClause
-    : IDENTIFIER (COMMA IDENTIFIER)*
+    : THROWS IDENTIFIER (COMMA IDENTIFIER)*
     ;
-
 parameterList
     : parameter (COMMA parameter)*
     ;

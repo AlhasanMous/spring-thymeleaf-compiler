@@ -4,11 +4,16 @@ import ast.HTMLNode;
 
 public class HTMLAttributeNode extends HTMLNode {
     private final String name;
-    private final String rawValue ;
+    private final String rawValue;
+
     public HTMLAttributeNode(int lineNumber, String name, String rawValue) {
         super("HTMLAttributeNode", lineNumber);
         this.name = name;
         this.rawValue = rawValue;
+    }
+
+    public String getName() {
+        return name;
     }
 
     public String getRawValue() {
@@ -19,6 +24,7 @@ public class HTMLAttributeNode extends HTMLNode {
     public String getNodeType() {
         return "HTMLAttribute";
     }
+
     @Override
     public String getDetails() {
         if (name == null || name.isBlank()) {

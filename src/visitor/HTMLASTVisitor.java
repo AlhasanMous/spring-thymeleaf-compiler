@@ -161,10 +161,11 @@ public class HTMLASTVisitor extends HTMLThymeleafParserBaseVisitor<ASTNode> {
 
     private boolean containsThymeleafExpression(String value) {
         return value != null && (
-            value.contains("${") ||
-                value.contains("@{") ||
-                value.contains("*{") ||
-                value.contains("#{")
+                value.contains("${") ||
+                        value.contains("@{") ||
+                        value.contains("*{") ||
+                        value.contains("#{") ||
+                        value.contains("~{")
         );
     }
     private String detectExprType(String expr) {
@@ -173,6 +174,7 @@ public class HTMLASTVisitor extends HTMLThymeleafParserBaseVisitor<ASTNode> {
         if (expr.contains("@{")) return "LINK";
         if (expr.contains("*{")) return "SELECTION";
         if (expr.contains("#{")) return "MESSAGE";
+        if (expr.contains("~{")) return "FRAGMENT";
         return "TEXT";
     }
 }

@@ -67,7 +67,9 @@ INTEGER_LITERAL
     | '0' [bB] [01]+ [lL]?
     | DIGIT+ [lL]?
     ;
-
+THROWS
+    : 'throws'
+    ;
 // Identifiers
 IDENTIFIER
     : [a-zA-Z_$] [a-zA-Z0-9_$]*

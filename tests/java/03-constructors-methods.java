@@ -22,5 +22,6 @@ class User {
         return x + y;
     }
 
-    public void execute() throws Exception;
+    public void execute() throws Exception {
+    }
 }
