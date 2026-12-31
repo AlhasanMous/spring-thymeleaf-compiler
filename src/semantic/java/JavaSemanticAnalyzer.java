@@ -26,7 +26,8 @@ public final class JavaSemanticAnalyzer {
             Pattern.compile("[a-zA-Z_$][a-zA-Z0-9_$]*");
 
     private static final Set<String> NON_VARIABLE_NAMES = Set.of(
-            "this", "super", "true", "false", "null"
+            "this", "super", "true", "false", "null",
+            "break", "continue"
     );
 
     private final JavaScopeBuilder scopeBuilder;

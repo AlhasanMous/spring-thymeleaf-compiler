@@ -434,12 +434,20 @@ public class JavaASTVisitor extends JavaParserBaseVisitor<ASTNode> {
 
     @Override
     public ASTNode visitForStatement(JavaParser.ForStatementContext ctx) {
-        String loopType = ctx.forControl().enhancedForControl() != null
-                ? "enhanced-for"
-                : "for";
+        boolean enhancedFor =
+                ctx.forControl().enhancedForControl() != null;
 
-        JavaLoopNode node = new JavaLoopNode(loopType, line(ctx));
-        node.addChild(visit(ctx.forControl()));
+        JavaLoopNode node = new JavaLoopNode(
+                enhancedFor ? "enhanced-for" : "for",
+                line(ctx)
+        );
+
+        if (enhancedFor) {
+            node.addChild(visit(ctx.forControl().enhancedForControl()));
+        } else {
+            node.addChild(visit(ctx.forControl()));
+        }
+
         node.addChild(visit(ctx.statement()));
 
         return node;

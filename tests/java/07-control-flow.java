@@ -13,7 +13,7 @@ class ControlFlowTest {
                 continue;
             }
         }
-
+        String[] names = {"Ali", "Ahmad", "Omar"};
         for (String name : names) {
             print(name);
         }

@@ -73,7 +73,16 @@ public class Main {
                 return;
             }
 
-            analyzeSingleFile(target);
+            ASTNode astRoot = analyzeSingleFile(target);
+
+            if (astRoot != null &&
+                    target.getFileName().toString().toLowerCase().endsWith(".java")) {
+
+                Map<Path, ASTNode> compilationUnits = new LinkedHashMap<>();
+                compilationUnits.put(target, astRoot);
+
+                runJavaSemanticAnalysis(compilationUnits);
+            }
 
         } catch (Exception e) {
             System.out.println("Error while reading or analyzing file:");
