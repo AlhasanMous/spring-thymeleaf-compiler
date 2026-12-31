@@ -7,7 +7,7 @@ import org.antlr.v4.runtime.tree.ParseTree;
 import visitor.CSSASTVisitor;
 import visitor.HTMLASTVisitor;
 import visitor.JavaASTVisitor;
-
+import semantic.project.ProjectContext;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -128,26 +128,31 @@ public class Main {
             return;
         }
 
-        Map<Path, ASTNode> javaCompilationUnits = new LinkedHashMap<>();
+        ProjectContext projectContext = new ProjectContext(root);
 
-        // Phase 1: Analyze Java files
+        // Phase 1: Analyze Java
         for (Path file : allFiles) {
             if (file.getFileName().toString().toLowerCase().endsWith(".java")) {
                 ASTNode astRoot = analyzeSingleFile(file);
 
                 if (astRoot != null && !isJavaGrammarFixture(root, file)) {
-                    javaCompilationUnits.put(file, astRoot);
+                    projectContext.addJavaCompilationUnit(file, astRoot);
                 }
             }
         }
 
-        // Collect Spring Model attributes
+        // Phase 2: Collect Model Attributes
         Set<String> modelAttributes =
-                new ModelAttributeCollector().collect(javaCompilationUnits.values());
+                new ModelAttributeCollector().collect(
+                        projectContext.getJavaCompilationUnits().values()
+                );
 
-        System.out.println("\nModel attributes: " + modelAttributes);
+        projectContext.addModelAttributes(modelAttributes);
 
-        // Phase 2: Analyze HTML and CSS files
+        System.out.println("\nModel attributes: " +
+                projectContext.getModelAttributes());
+
+        // Phase 3: Analyze HTML and CSS
         for (Path file : allFiles) {
             String name = file.getFileName().toString().toLowerCase();
 
@@ -157,21 +162,40 @@ public class Main {
                 );
 
                 if (astRoot != null) {
+                    projectContext.addHTMLTemplate(file, astRoot);
+
                     runThymeleafSemanticAnalysis(
                             astRoot,
                             file.toString(),
-                            modelAttributes
+                            projectContext.getModelAttributes()
                     );
                 }
 
             } else if (name.endsWith(".css")) {
-                analyzeSingleFile(file);
+                ASTNode astRoot = analyzeSingleFile(file);
+
+                if (astRoot != null) {
+                    projectContext.addCSSStylesheet(file, astRoot);
+                }
             }
         }
 
-        // Run Java semantic analysis
-        runJavaSemanticAnalysis(javaCompilationUnits);
+        runJavaSemanticAnalysis(projectContext.getJavaCompilationUnits());
+
+        System.out.println("\n========== PROJECT CONTEXT ==========");
+        System.out.println("Java units: " +
+                projectContext.getJavaCompilationUnits().size());
+        System.out.println("HTML templates: " +
+                projectContext.getHtmlTemplates().size());
+        System.out.println("CSS stylesheets: " +
+                projectContext.getCssStylesheets().size());
+        System.out.println("Model attributes: " +
+                projectContext.getModelAttributes().size());
     }
+
+        // Run Java semantic analysis
+//runJavaSemanticAnalysis(javaCompilationUnits);
+//    }
 
     private static List<Path> files(Path root, String ext) throws IOException {
         if (root == null || !Files.isDirectory(root)) {
