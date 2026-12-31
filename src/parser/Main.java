@@ -16,6 +16,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
+import semantic.SemanticAnalysisResult;
+import semantic.java.JavaProjectSemanticAnalyzer;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class Main {
 
@@ -88,11 +93,19 @@ public class Main {
             return;
         }
 
-        for (Path file : allFiles) {
-            analyzeSingleFile(file);
-        }
-    }
+        Map<Path, ASTNode> javaCompilationUnits = new LinkedHashMap<>();
 
+        for (Path file : allFiles) {
+            ASTNode astRoot = analyzeSingleFile(file);
+
+            if (astRoot != null &&
+                    file.getFileName().toString().toLowerCase().endsWith(".java")) {
+                javaCompilationUnits.put(file, astRoot);
+            }
+        }
+
+        runJavaSemanticAnalysis(javaCompilationUnits);
+    }
     private static List<Path> files(Path root, String ext) throws IOException {
         if (root == null || !Files.isDirectory(root)) {
             return List.of();
@@ -109,7 +122,7 @@ public class Main {
         }
     }
 
-    private static void analyzeSingleFile(Path filePath) throws IOException {
+    private static ASTNode analyzeSingleFile(Path filePath) throws IOException {
         String sourceCode = Files.readString(
             filePath,
             StandardCharsets.UTF_8
@@ -124,13 +137,10 @@ public class Main {
         System.out.println("==================================");
 
         if (fileName.endsWith(".java")) {
+            return analyzeJava(sourceCode);
 
-            analyzeJava(sourceCode);
-
-        } else if (
-            fileName.endsWith(".html") ||
-                fileName.endsWith(".htm")
-        ) {
+        } else if (fileName.endsWith(".html") ||
+                fileName.endsWith(".htm")) {
 
             analyzeHTML(sourceCode);
 
@@ -139,16 +149,17 @@ public class Main {
             analyzeCSS(sourceCode);
 
         } else {
-
             System.out.println("Unsupported file extension.");
         }
+
+        return null;
     }
 
     // ==========================================
     // JAVA ANALYSIS
     // ==========================================
 
-    private static void analyzeJava(String sourceCode) {
+    private static ASTNode analyzeJava(String sourceCode) {
 
         System.out.println("\nLanguage: Java");
         System.out.println("----------------------------------");
@@ -174,14 +185,20 @@ public class Main {
         ParseTree tree = parser.compilationUnit();
 
         printResults(tokens, lexerErrors, parserErrors, tree);
-        if (lexerErrors.getCount() == 0 && parserErrors.getCount() == 0) {
+        if (lexerErrors.getCount() == 0 &&
+                parserErrors.getCount() == 0) {
+
             JavaASTVisitor visitor = new JavaASTVisitor();
             ASTNode astRoot = visitor.visit(tree);
 
             System.out.println("\n========== AST TREE ==========");
             ASTPrinter printer = new ASTPrinter();
             printer.print(astRoot);
+
+            return astRoot;
         }
+
+        return null;
     }
 
     // ==========================================
@@ -263,6 +280,37 @@ public class Main {
         }
     }
 
+
+    private static void runJavaSemanticAnalysis(
+            Map<Path, ASTNode> compilationUnits
+    ) {
+        if (compilationUnits.isEmpty()) {
+            return;
+        }
+
+        System.out.println("\n========== JAVA SEMANTIC ANALYSIS ==========");
+
+        JavaProjectSemanticAnalyzer analyzer =
+                new JavaProjectSemanticAnalyzer();
+
+        SemanticAnalysisResult result =
+                analyzer.analyze(compilationUnits);
+
+        if (result.getDiagnostics().isEmpty()) {
+            System.out.println("No semantic issues found.");
+        } else {
+            for (var diagnostic : result.getDiagnostics()) {
+                System.out.println(diagnostic);
+            }
+        }
+
+        System.out.println("----------------------------------");
+        System.out.println("Errors: " + result.getErrorCount());
+        System.out.println("Warnings: " + result.getWarningCount());
+        System.out.println("Total diagnostics: " + result.getTotalCount());
+        System.out.println("Status: " +
+                (result.isSuccessful() ? "SUCCESS" : "FAILED"));
+    }
     // ==========================================
     // PRINT RESULTS
     // ==========================================
