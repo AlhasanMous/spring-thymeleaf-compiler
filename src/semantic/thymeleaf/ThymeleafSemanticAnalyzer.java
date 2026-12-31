@@ -190,12 +190,39 @@ public final class ThymeleafSemanticAnalyzer {
 
     private boolean hasMalformedExpression(String expression) {
         for (int i = 0; i < expression.length() - 1; i++) {
-            boolean variableStart =
+            boolean expressionStart =
                     expression.startsWith("${", i)
-                            || expression.startsWith("*{", i);
+                            || expression.startsWith("*{", i)
+                            || expression.startsWith("@{", i)
+                            || expression.startsWith("#{", i)
+                            || expression.startsWith("~{", i);
 
-            if (variableStart
-                    && expression.indexOf('}', i + 2) == -1) {
+            if (!expressionStart) {
+                continue;
+            }
+
+            int depth = 1;
+            int j = i + 2;
+
+            while (j < expression.length() && depth > 0) {
+                char current = expression.charAt(j);
+
+                if (current == '{') {
+                    depth++;
+                } else if (current == '}') {
+                    depth--;
+                }
+
+                j++;
+            }
+
+            if (depth != 0) {
+                return true;
+            }
+
+            String body = expression.substring(i + 2, j - 1);
+
+            if (body.isBlank()) {
                 return true;
             }
         }

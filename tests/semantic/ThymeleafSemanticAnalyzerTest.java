@@ -19,6 +19,8 @@ public class ThymeleafSemanticAnalyzerTest {
         testUnresolvedVariable();
         testThObjectAndThField();
         testSelectionExpressionWithoutThObject();
+        testOtherExpressionTypes();
+        testMalformedOtherExpression();
 
         System.out.println("All ThymeleafSemanticAnalyzer tests passed.");
     }
@@ -130,6 +132,47 @@ public class ThymeleafSemanticAnalyzerTest {
                 "Selection expression without th:object is rejected");
     }
 
+
+    private static void testOtherExpressionTypes() {
+        AnalysisContext context = new AnalysisContext();
+        HTMLDocumentNode root = new HTMLDocumentNode(1);
+
+        HTMLElementNode element = new HTMLElementNode(2, false, "a");
+
+        element.addChild(new ThymeleafExpressionNode(
+                2, "@{/users/{id}(id=${user.id})}", "LINK"
+        ));
+        element.addChild(new ThymeleafExpressionNode(
+                3, "#{messages.welcome}", "MESSAGE"
+        ));
+        element.addChild(new ThymeleafExpressionNode(
+                4, "~{fragments/header :: header}", "FRAGMENT"
+        ));
+
+        root.addChild(element);
+        analyze(root, context, Set.of("user"));
+
+        check(!context.getDiagnosticCollector().hasErrors(),
+                "Link, message and fragment expressions are accepted");
+    }
+
+    private static void testMalformedOtherExpression() {
+        AnalysisContext context = new AnalysisContext();
+        HTMLDocumentNode root = new HTMLDocumentNode(1);
+
+        HTMLElementNode element = new HTMLElementNode(2, false, "a");
+        element.addChild(new ThymeleafExpressionNode(
+                2, "@{/users", "LINK"
+        ));
+
+        root.addChild(element);
+        analyze(root, context, Set.of("user"));
+
+        check(context.getDiagnosticCollector().getDiagnostics().stream()
+                        .anyMatch(d -> d.getCode()
+                                == DiagnosticCode.INVALID_THYMELEAF_EXPRESSION),
+                "Malformed link expression is reported");
+    }
     private static void analyze(
             HTMLDocumentNode root,
             AnalysisContext context,
