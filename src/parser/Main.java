@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import semantic.project.RouteCollector;
-
+import semantic.project.ControllerTemplateAnalyzer;
 import java.util.stream.Stream;
 import semantic.SemanticAnalysisResult;
 import semantic.java.JavaProjectSemanticAnalyzer;
@@ -204,7 +204,28 @@ public class Main {
                 }
             }
         }
+// Phase 4: Validate Controller Routes against Thymeleaf Templates
+        System.out.println("\n========== CONTROLLER-TEMPLATE ANALYSIS ==========");
 
+        AnalysisContext routeContext = new AnalysisContext();
+
+        ControllerTemplateAnalyzer controllerTemplateAnalyzer =
+                new ControllerTemplateAnalyzer(routeContext, projectContext.getRoutes());
+
+        controllerTemplateAnalyzer.analyze(projectContext.getHtmlTemplates());
+
+        SemanticAnalysisResult routeResult =
+                new SemanticAnalysisResult(routeContext.getDiagnosticCollector());
+
+        for (var diagnostic : routeResult.getDiagnostics()) {
+            System.out.println(diagnostic);
+        }
+
+        System.out.println("----------------------------------");
+        System.out.println("Errors: " + routeResult.getErrorCount());
+        System.out.println("Warnings: " + routeResult.getWarningCount());
+        System.out.println("Status: " +
+                (routeResult.isSuccessful() ? "SUCCESS" : "FAILED"));
         runJavaSemanticAnalysis(projectContext.getJavaCompilationUnits());
 
         System.out.println("\n========== PROJECT CONTEXT ==========");
