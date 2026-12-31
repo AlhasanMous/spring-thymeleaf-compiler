@@ -1,6 +1,8 @@
 package semantic.thymeleaf;
 
 import ast.ASTNode;
+import ast.html.HTMLElementNode;
+import ast.html.ThymeleafAttributeNode;
 import ast.html.ThymeleafEachNode;
 import ast.html.ThymeleafExpressionNode;
 import semantic.core.AnalysisContext;
@@ -38,10 +40,20 @@ public final class ThymeleafSemanticAnalyzer {
 
     public void analyze(ASTNode root, String filePath) {
         Objects.requireNonNull(root);
-        visit(root, filePath);
+        visit(root, filePath, false);
     }
 
-    private void visit(ASTNode node, String filePath) {
+    private void visit(
+            ASTNode node,
+            String filePath,
+            boolean selectionContext
+    ) {
+        boolean currentSelectionContext = selectionContext;
+
+        if (node instanceof HTMLElementNode element) {
+            currentSelectionContext =
+                    selectionContext || hasThObject(element);
+        }
 
         if (node instanceof ThymeleafEachNode eachNode) {
             analyzeEach(eachNode, filePath);
@@ -52,13 +64,22 @@ public final class ThymeleafSemanticAnalyzer {
                     expressionNode.getRawText(),
                     scopeBuilder.getScope(expressionNode),
                     filePath,
-                    expressionNode.getLineNumber()
+                    expressionNode.getLineNumber(),
+                    currentSelectionContext
             );
         }
 
         for (ASTNode child : node.getChildren()) {
-            visit(child, filePath);
+            visit(child, filePath, currentSelectionContext);
         }
+    }
+
+    private boolean hasThObject(HTMLElementNode element) {
+        return element.getChildren().stream()
+                .filter(ThymeleafAttributeNode.class::isInstance)
+                .map(ThymeleafAttributeNode.class::cast)
+                .anyMatch(attribute ->
+                        "th:object".equals(attribute.getName()));
     }
 
     private void analyzeEach(
@@ -68,7 +89,9 @@ public final class ThymeleafSemanticAnalyzer {
         String variableName = eachNode.getVariableName();
 
         if (variableName == null
-                || !variableName.trim().matches("[a-zA-Z_$][a-zA-Z0-9_$]*")) {
+                || !variableName.trim().matches(
+                "[a-zA-Z_$][a-zA-Z0-9_$]*")) {
+
             context.report(
                     DiagnosticCode.INVALID_THYMELEAF_EXPRESSION,
                     DiagnosticSeverity.ERROR,
@@ -79,6 +102,7 @@ public final class ThymeleafSemanticAnalyzer {
         }
 
         Scope eachScope = scopeBuilder.getScope(eachNode);
+
         Scope parentScope = eachScope == null
                 ? null
                 : eachScope.getParent();
@@ -87,7 +111,8 @@ public final class ThymeleafSemanticAnalyzer {
                 eachNode.getIterableExpression(),
                 parentScope,
                 filePath,
-                eachNode.getLineNumber()
+                eachNode.getLineNumber(),
+                false
         );
     }
 
@@ -95,7 +120,8 @@ public final class ThymeleafSemanticAnalyzer {
             String rawExpression,
             Scope scope,
             String filePath,
-            int lineNumber
+            int lineNumber,
+            boolean selectionContext
     ) {
         if (rawExpression == null || rawExpression.isBlank()) {
             return;
@@ -105,8 +131,7 @@ public final class ThymeleafSemanticAnalyzer {
             context.report(
                     DiagnosticCode.INVALID_THYMELEAF_EXPRESSION,
                     DiagnosticSeverity.ERROR,
-                    "Malformed Thymeleaf variable expression: "
-                            + rawExpression,
+                    "Malformed Thymeleaf expression: " + rawExpression,
                     filePath,
                     lineNumber
             );
@@ -116,9 +141,27 @@ public final class ThymeleafSemanticAnalyzer {
         Matcher matcher = VARIABLE_EXPRESSION.matcher(rawExpression);
 
         while (matcher.find()) {
+            boolean selectionExpression = "*".equals(matcher.group(1));
+
+            if (selectionExpression) {
+                if (!selectionContext) {
+                    context.report(
+                            DiagnosticCode.INVALID_THYMELEAF_EXPRESSION,
+                            DiagnosticSeverity.ERROR,
+                            "Selection expression requires th:object: "
+                                    + matcher.group(),
+                            filePath,
+                            lineNumber
+                    );
+                }
+
+                continue;
+            }
+
             String expressionBody = matcher.group(2).trim();
 
-            Matcher rootMatcher = ROOT_VARIABLE.matcher(expressionBody);
+            Matcher rootMatcher =
+                    ROOT_VARIABLE.matcher(expressionBody);
 
             if (!rootMatcher.find()) {
                 continue;
@@ -130,7 +173,8 @@ public final class ThymeleafSemanticAnalyzer {
                     knownModelAttributes.contains(variableName);
 
             boolean knownScopedVariable =
-                    scope != null && scope.resolve(variableName).isPresent();
+                    scope != null
+                            && scope.resolve(variableName).isPresent();
 
             if (!knownModelAttribute && !knownScopedVariable) {
                 context.report(
@@ -150,7 +194,8 @@ public final class ThymeleafSemanticAnalyzer {
                     expression.startsWith("${", i)
                             || expression.startsWith("*{", i);
 
-            if (variableStart && expression.indexOf('}', i + 2) == -1) {
+            if (variableStart
+                    && expression.indexOf('}', i + 2) == -1) {
                 return true;
             }
         }

@@ -2,6 +2,7 @@ package semantic.thymeleaf;
 
 import ast.html.HTMLDocumentNode;
 import ast.html.HTMLElementNode;
+import ast.html.ThymeleafAttributeNode;
 import ast.html.ThymeleafEachNode;
 import ast.html.ThymeleafExpressionNode;
 import semantic.core.AnalysisContext;
@@ -16,23 +17,20 @@ public class ThymeleafSemanticAnalyzerTest {
         testValidModelAttribute();
         testLoopVariableResolution();
         testUnresolvedVariable();
+        testThObjectAndThField();
+        testSelectionExpressionWithoutThObject();
 
-        System.out.println(
-                "All ThymeleafSemanticAnalyzer tests passed."
-        );
+        System.out.println("All ThymeleafSemanticAnalyzer tests passed.");
     }
 
     private static void testValidModelAttribute() {
         AnalysisContext context = new AnalysisContext();
         HTMLDocumentNode root = new HTMLDocumentNode(1);
 
-        HTMLElementNode element =
-                new HTMLElementNode(2, false, "h1");
-
+        HTMLElementNode element = new HTMLElementNode(2, false, "h1");
         element.addChild(new ThymeleafExpressionNode(
                 2, "${pageTitle}", "VARIABLE"
         ));
-
         root.addChild(element);
 
         analyze(root, context, Set.of("pageTitle"));
@@ -45,16 +43,10 @@ public class ThymeleafSemanticAnalyzerTest {
         AnalysisContext context = new AnalysisContext();
         HTMLDocumentNode root = new HTMLDocumentNode(1);
 
-        HTMLElementNode loop =
-                new HTMLElementNode(2, false, "div");
+        HTMLElementNode loop = new HTMLElementNode(2, false, "div");
+        loop.addChild(new ThymeleafEachNode(2, "item", "${products}"));
 
-        loop.addChild(new ThymeleafEachNode(
-                2, "item", "${products}"
-        ));
-
-        HTMLElementNode child =
-                new HTMLElementNode(3, false, "span");
-
+        HTMLElementNode child = new HTMLElementNode(3, false, "span");
         child.addChild(new ThymeleafExpressionNode(
                 3, "${item.name}", "VARIABLE"
         ));
@@ -72,25 +64,70 @@ public class ThymeleafSemanticAnalyzerTest {
         AnalysisContext context = new AnalysisContext();
         HTMLDocumentNode root = new HTMLDocumentNode(1);
 
-        HTMLElementNode element =
-                new HTMLElementNode(2, false, "span");
-
+        HTMLElementNode element = new HTMLElementNode(2, false, "span");
         element.addChild(new ThymeleafExpressionNode(
                 2, "${unknownVariable}", "VARIABLE"
         ));
-
         root.addChild(element);
 
         analyze(root, context, Set.of());
 
-        check(
-                context.getDiagnosticCollector()
-                        .getDiagnostics()
-                        .stream()
+        check(context.getDiagnosticCollector().getDiagnostics().stream()
                         .anyMatch(d -> d.getCode()
                                 == DiagnosticCode.UNRESOLVED_THYMELEAF_VARIABLE),
-                "Unknown variable is reported"
-        );
+                "Unknown variable is reported");
+    }
+
+    private static void testThObjectAndThField() {
+        AnalysisContext context = new AnalysisContext();
+        HTMLDocumentNode root = new HTMLDocumentNode(1);
+
+        HTMLElementNode form = new HTMLElementNode(2, false, "form");
+
+        ThymeleafAttributeNode object =
+                new ThymeleafAttributeNode(2, "th:object", "${user}");
+        object.addChild(new ThymeleafExpressionNode(
+                2, "${user}", "VARIABLE"
+        ));
+        form.addChild(object);
+
+        HTMLElementNode input = new HTMLElementNode(3, false, "input");
+        ThymeleafAttributeNode field =
+                new ThymeleafAttributeNode(3, "th:field", "*{name}");
+        field.addChild(new ThymeleafExpressionNode(
+                3, "*{name}", "SELECTION"
+        ));
+        input.addChild(field);
+
+        form.addChild(input);
+        root.addChild(form);
+
+        analyze(root, context, Set.of("user"));
+
+        check(!context.getDiagnosticCollector().hasErrors(),
+                "th:field resolves within th:object context");
+    }
+
+    private static void testSelectionExpressionWithoutThObject() {
+        AnalysisContext context = new AnalysisContext();
+        HTMLDocumentNode root = new HTMLDocumentNode(1);
+
+        HTMLElementNode input = new HTMLElementNode(2, false, "input");
+        ThymeleafAttributeNode field =
+                new ThymeleafAttributeNode(2, "th:field", "*{name}");
+        field.addChild(new ThymeleafExpressionNode(
+                2, "*{name}", "SELECTION"
+        ));
+
+        input.addChild(field);
+        root.addChild(input);
+
+        analyze(root, context, Set.of());
+
+        check(context.getDiagnosticCollector().getDiagnostics().stream()
+                        .anyMatch(d -> d.getCode()
+                                == DiagnosticCode.INVALID_THYMELEAF_EXPRESSION),
+                "Selection expression without th:object is rejected");
     }
 
     private static void analyze(
@@ -107,9 +144,7 @@ public class ThymeleafSemanticAnalyzerTest {
 
         ThymeleafSemanticAnalyzer analyzer =
                 new ThymeleafSemanticAnalyzer(
-                        scopeBuilder,
-                        context,
-                        modelAttributes
+                        scopeBuilder, context, modelAttributes
                 );
 
         analyzer.analyze(root, "test.html");
