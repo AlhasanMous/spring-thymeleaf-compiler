@@ -15,6 +15,11 @@ public class JavaExpressionNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return operator;
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaExpression";
     }

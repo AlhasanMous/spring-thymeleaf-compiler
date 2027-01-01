@@ -31,6 +31,11 @@ public class JavaMethodNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return returnType + " " + methodName;
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaMethod";
     }

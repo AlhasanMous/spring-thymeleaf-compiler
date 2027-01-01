@@ -12,13 +12,19 @@ import java.util.Objects;
 
 public final class JavaProjectSemanticAnalyzer {
 
+    private SymbolTable symbolTable = new SymbolTable();
+
+    public SymbolTable getSymbolTable() {
+        return symbolTable;
+    }
+
     public SemanticAnalysisResult analyze(
             Map<Path, ASTNode> compilationUnits
     ) {
         Objects.requireNonNull(compilationUnits);
 
         AnalysisContext context = new AnalysisContext();
-        SymbolTable symbolTable = new SymbolTable();
+        symbolTable = new SymbolTable();
 
         JavaDeclarationCollector declarationCollector =
                 new JavaDeclarationCollector(symbolTable, context);

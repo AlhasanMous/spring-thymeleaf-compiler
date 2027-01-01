@@ -37,6 +37,11 @@ public class JavaClassNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return String.join(" ", modifiers) + (modifiers.isEmpty() ? "" : " ") + className + (superClass == null ? "" : " extends " + superClass) + (interfaces.isEmpty() ? "" : " implements " + String.join(", ", interfaces));
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaClass";
     }

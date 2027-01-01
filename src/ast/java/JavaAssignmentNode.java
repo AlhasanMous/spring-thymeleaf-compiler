@@ -15,6 +15,11 @@ public class JavaAssignmentNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return operator;
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaAssignment";
     }

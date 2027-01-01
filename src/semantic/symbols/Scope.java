@@ -17,9 +17,66 @@ public final class Scope {
     private final Map<String, List<Symbol>> symbols =
             new LinkedHashMap<>();
 
+    private final String label;
+    private final List<Scope> children = new ArrayList<>();
+
     public Scope(ScopeKind kind, Scope parent) {
+        this(kind, parent, "");
+    }
+
+    public Scope(ScopeKind kind, Scope parent, String label) {
         this.kind = Objects.requireNonNull(kind);
         this.parent = parent;
+        this.label = label == null ? "" : label;
+
+        if (parent != null) {
+            parent.children.add(this);
+        }
+    }
+
+    public String getLabel() {
+        return label;
+    }
+
+    public List<Scope> getChildren() {
+        return Collections.unmodifiableList(children);
+    }
+
+    // Replace a symbol having the same name, namespace and signature
+    public boolean update(Symbol symbol) {
+        Objects.requireNonNull(symbol);
+        List<Symbol> sameName = symbols.get(symbol.getName());
+
+        if (sameName == null) {
+            return false;
+        }
+
+        for (int i = 0; i < sameName.size(); i++) {
+            Symbol existing = sameName.get(i);
+
+            if (existing.getNamespace() == symbol.getNamespace()
+                    && Objects.equals(existing.getSignature(), symbol.getSignature())) {
+                sameName.set(i, symbol);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public boolean remove(String name, SymbolNamespace namespace) {
+        List<Symbol> sameName = symbols.get(name);
+
+        if (sameName == null
+                || !sameName.removeIf(s -> s.getNamespace() == namespace)) {
+            return false;
+        }
+
+        if (sameName.isEmpty()) {
+            symbols.remove(name);
+        }
+
+        return true;
     }
 
     public ScopeKind getKind() {

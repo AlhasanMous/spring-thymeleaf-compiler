@@ -21,6 +21,11 @@ public class JavaParameterNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return dataType + " " + parameterName;
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaParameter";
     }

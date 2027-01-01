@@ -27,6 +27,11 @@ public class JavaImportNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return importPath + (isWildcard ? ".*" : "");
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaImport";
     }

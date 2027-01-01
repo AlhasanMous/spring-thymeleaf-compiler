@@ -15,6 +15,11 @@ public class JavaPackageNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return packageName;
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaPackage";
     }

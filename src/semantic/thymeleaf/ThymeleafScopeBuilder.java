@@ -71,7 +71,8 @@ public final class ThymeleafScopeBuilder {
                 .orElse(null);
 
         if (eachNode != null) {
-            elementScope = new Scope(ScopeKind.LOOP, parentScope);
+            elementScope = new Scope(ScopeKind.LOOP, parentScope,
+                    "th:each (line " + eachNode.getLineNumber() + ")");
             scopeByNode.put(eachNode, elementScope);
 
             String variableName = eachNode.getVariableName();

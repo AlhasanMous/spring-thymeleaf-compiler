@@ -25,6 +25,11 @@ public class JavaAnnotationNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return "@" + annotationName + (arguments.isEmpty() ? "" : "(" + String.join(", ", arguments) + ")");
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaAnnotation";
     }

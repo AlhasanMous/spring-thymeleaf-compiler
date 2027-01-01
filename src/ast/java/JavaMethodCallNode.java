@@ -35,6 +35,11 @@ public class JavaMethodCallNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return (receiver == null ? "" : receiver + ".") + methodName + "(args=" + arguments.size() + ")";
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaMethodCall";
     }

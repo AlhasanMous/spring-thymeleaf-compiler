@@ -1,5 +1,6 @@
 package parser;
 
+import semantic.project.ControllerTemplateBindingAnalyzer;
 import ast.ASTNode;
 import ast.ASTPrinter;
 import org.antlr.v4.runtime.*;
@@ -8,6 +9,11 @@ import visitor.CSSASTVisitor;
 import visitor.HTMLASTVisitor;
 import visitor.JavaASTVisitor;
 import semantic.project.ProjectContext;
+import semantic.project.ViewCollector;
+import semantic.symbols.Symbol;
+import semantic.symbols.SymbolKind;
+import semantic.symbols.SymbolTablePrinter;
+import java.util.LinkedHashSet;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -52,6 +58,8 @@ public class Main {
 
         return false;
     }
+    private static boolean showParseTree = false;
+
     // عدّ أخطاء Lexer و Parser
     private static class ErrorCounter extends BaseErrorListener {
 
@@ -87,6 +95,8 @@ public class Main {
             System.out.println("Supported extensions: .java, .html, .htm, .css");
             return;
         }
+
+        showParseTree = args.length > 1 && args[1].equals("--parse-tree");
 
         Path target = Path.of(args[0]);
 
@@ -177,6 +187,15 @@ public class Main {
         System.out.println("\nModel attributes: " +
                 projectContext.getModelAttributes());
 
+        List<ViewCollector.View> views = new ViewCollector()
+                .collect(projectContext.getJavaCompilationUnits());
+
+        System.out.println("\n========== CONTROLLER VIEWS ==========");
+        for (ViewCollector.View view : views) {
+            System.out.println(view.handler() + " -> " + view.viewName()
+                    + "  model=" + view.attributes());
+        }
+
         // Phase 3: Analyze HTML and CSS
         for (Path file : allFiles) {
             String name = file.getFileName().toString().toLowerCase();
@@ -189,11 +208,25 @@ public class Main {
                 if (astRoot != null) {
                     projectContext.addHTMLTemplate(file, astRoot);
 
-                    runThymeleafSemanticAnalysis(
-                            astRoot,
-                            file.toString(),
-                            projectContext.getModelAttributes()
-                    );
+                    // only the attributes of the handlers that return this template
+                    Set<String> templateAttributes = new LinkedHashSet<>();
+                    boolean used = false;
+
+                    for (ViewCollector.View view : views) {
+                        if (!view.isRedirect()
+                                && ControllerTemplateAnalyzer.matches(file, view.viewName())) {
+                            templateAttributes.addAll(view.attributes());
+                            used = true;
+                        }
+                    }
+
+                    if (used) {
+                        runThymeleafSemanticAnalysis(
+                                astRoot, file.toString(), templateAttributes);
+                    } else {
+                        System.out.println("Template is not returned by any controller: "
+                                + "variable checks skipped.");
+                    }
                 }
 
             } else if (name.endsWith(".css")) {
@@ -206,13 +239,40 @@ public class Main {
         }
 // Phase 4: Validate Controller Routes against Thymeleaf Templates
         System.out.println("\n========== CONTROLLER-TEMPLATE ANALYSIS ==========");
+        System.out.println("\n========== CONTROLLER-MODEL BINDING ANALYSIS ==========");
 
+        AnalysisContext bindingContext = new AnalysisContext();
+
+        ControllerTemplateBindingAnalyzer bindingAnalyzer =
+                new ControllerTemplateBindingAnalyzer(
+                        bindingContext,
+                        projectContext.getJavaCompilationUnits(),
+                        projectContext.getHtmlTemplates()
+                );
+
+        bindingAnalyzer.analyze();
+
+        SemanticAnalysisResult bindingResult =
+                new SemanticAnalysisResult(
+                        bindingContext.getDiagnosticCollector()
+                );
+
+        for (var diagnostic : bindingResult.getDiagnostics()) {
+            System.out.println(diagnostic);
+        }
+
+        System.out.println("----------------------------------");
+        System.out.println("Errors: " + bindingResult.getErrorCount());
+        System.out.println("Warnings: " + bindingResult.getWarningCount());
+        System.out.println("Status: " +
+                (bindingResult.isSuccessful() ? "SUCCESS" : "FAILED"));
         AnalysisContext routeContext = new AnalysisContext();
 
         ControllerTemplateAnalyzer controllerTemplateAnalyzer =
                 new ControllerTemplateAnalyzer(routeContext, projectContext.getRoutes());
 
         controllerTemplateAnalyzer.analyze(projectContext.getHtmlTemplates());
+        controllerTemplateAnalyzer.analyzeViews(views, projectContext.getHtmlTemplates());
 
         SemanticAnalysisResult routeResult =
                 new SemanticAnalysisResult(routeContext.getDiagnosticCollector());
@@ -288,11 +348,8 @@ public class Main {
             ASTNode astRoot = analyzeHTML(sourceCode);
 
             if (astRoot != null) {
-                runThymeleafSemanticAnalysis(
-                        astRoot,
-                        filePath.toString(),
-                        Set.of()
-                );
+                System.out.println("Single template: analyze the project folder "
+                        + "to check its variables against the controller.");
             }
 
             return astRoot;
@@ -337,7 +394,7 @@ public class Main {
 
         ParseTree tree = parser.compilationUnit();
 
-        printResults(tokens, lexerErrors, parserErrors, tree);
+        printResults(tokens, lexerErrors, parserErrors, tree, parser);
         if (lexerErrors.getCount() == 0 &&
                 parserErrors.getCount() == 0) {
 
@@ -381,7 +438,7 @@ public class Main {
 
         ParseTree tree = parser.document();
 
-        printResults(tokens, lexerErrors, parserErrors, tree);
+        printResults(tokens, lexerErrors, parserErrors, tree, parser);
         if (lexerErrors.getCount() == 0 && parserErrors.getCount() == 0) {
             HTMLASTVisitor visitor = new HTMLASTVisitor();
             ASTNode astRoot = visitor.visit(tree);
@@ -408,7 +465,14 @@ public class Main {
         ThymeleafScopeBuilder scopeBuilder =
                 new ThymeleafScopeBuilder(symbolTable, context);
 
+        for (String attribute : knownModelAttributes) {
+            symbolTable.define(new Symbol(attribute, SymbolKind.MODEL_ATTRIBUTE,
+                    null, filePath, -1));
+        }
+
         scopeBuilder.build(astRoot, filePath);
+
+        new SymbolTablePrinter().print("THYMELEAF " + filePath, symbolTable);
 
         ThymeleafSemanticAnalyzer analyzer =
                 new ThymeleafSemanticAnalyzer(
@@ -459,7 +523,7 @@ public class Main {
 
         ParseTree tree = parser.stylesheet();
 
-        printResults(tokens, lexerErrors, parserErrors, tree);
+        printResults(tokens, lexerErrors, parserErrors, tree, parser);
 
         if (lexerErrors.getCount() != 0 || parserErrors.getCount() != 0) {
             return null;
@@ -473,8 +537,10 @@ public class Main {
 
         System.out.println("\n========== CSS SEMANTIC ANALYSIS ==========");
 
-        SemanticAnalysisResult result =
-                new CSSSemanticAnalyzer().analyze(astRoot, filePath);
+        CSSSemanticAnalyzer cssAnalyzer = new CSSSemanticAnalyzer();
+        SemanticAnalysisResult result = cssAnalyzer.analyze(astRoot, filePath);
+
+        new SymbolTablePrinter().print("CSS " + filePath, cssAnalyzer.getSymbolTable());
 
         for (var diagnostic : result.getDiagnostics()) {
             System.out.println(diagnostic);
@@ -503,6 +569,8 @@ public class Main {
         SemanticAnalysisResult result =
                 analyzer.analyze(compilationUnits);
 
+        new SymbolTablePrinter().print("JAVA", analyzer.getSymbolTable());
+
         if (result.getDiagnostics().isEmpty()) {
             System.out.println("No semantic issues found.");
         } else {
@@ -526,7 +594,8 @@ public class Main {
         CommonTokenStream tokens,
         ErrorCounter lexerErrors,
         ErrorCounter parserErrors,
-        ParseTree tree
+        ParseTree tree,
+        Parser parser
     ) {
 
         int tokenCount = tokens.getTokens().size();
@@ -543,9 +612,10 @@ public class Main {
         System.out.println("Lexer errors: " + lexerErrors.getCount());
         System.out.println("Parser errors: " + parserErrors.getCount());
 
-        System.out.println("\n========== PARSE TREE ==========");
-
-        System.out.println(tree.toStringTree());
+        if (showParseTree) {
+            System.out.println("\n========== PARSE TREE ==========");
+            System.out.println(tree.toStringTree(parser));
+        }
 
         System.out.println("\n========== FINAL STATUS ==========");
 

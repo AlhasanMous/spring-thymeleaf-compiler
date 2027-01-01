@@ -48,6 +48,21 @@ public final class SymbolTable {
         return getCurrentScope().define(symbol);
     }
 
+    // Update the nearest visible declaration of this symbol.
+    public boolean update(Symbol symbol) {
+        for (Scope s = getCurrentScope(); s != null; s = s.getParent()) {
+            if (s.update(symbol)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public boolean remove(String name, SymbolNamespace namespace) {
+        return getCurrentScope().remove(name, namespace);
+    }
+
     // Resolve a value symbol.
     public Optional<Symbol> resolve(String name) {
         return getCurrentScope().resolve(name);

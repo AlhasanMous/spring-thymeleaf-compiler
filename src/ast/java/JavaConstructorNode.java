@@ -25,6 +25,11 @@ public class JavaConstructorNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return constructorName;
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaConstructor";
     }

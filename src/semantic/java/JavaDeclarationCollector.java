@@ -120,7 +120,8 @@ public final class JavaDeclarationCollector {
 
         Scope classScope = new Scope(
                 ScopeKind.CLASS,
-                parentScope
+                parentScope,
+                node.getClassName()
         );
 
         scopeByNode.put(node, classScope);
@@ -184,7 +185,8 @@ public final class JavaDeclarationCollector {
 
         Scope methodScope = new Scope(
                 ScopeKind.METHOD,
-                classScope
+                classScope,
+                node.getMethodName() + signature
         );
 
         scopeByNode.put(node, methodScope);
@@ -224,7 +226,8 @@ public final class JavaDeclarationCollector {
 
         Scope constructorScope = new Scope(
                 ScopeKind.CONSTRUCTOR,
-                classScope
+                classScope,
+                node.getConstructorName() + signature
         );
 
         scopeByNode.put(node, constructorScope);

@@ -1,5 +1,8 @@
 package semantic.css;
 
+import semantic.symbols.Symbol;
+import semantic.symbols.SymbolKind;
+import semantic.symbols.SymbolTable;
 import ast.ASTNode;
 import ast.css.CSSAtRuleNode;
 import ast.css.CSSDeclarationNode;
@@ -15,6 +18,38 @@ import java.util.regex.Pattern;
 
 public class CSSSemanticAnalyzer {
 
+    private final SymbolTable symbolTable = new SymbolTable();
+
+    public SymbolTable getSymbolTable() {
+        return symbolTable;
+    }
+
+    private void defineSymbols(ASTNode node, String filePath) {
+        if (node instanceof CSSDeclarationNode declaration
+                && declaration.getPropertyName().trim().startsWith("--")) {
+            symbolTable.define(new Symbol(declaration.getPropertyName().trim(),
+                    SymbolKind.CSS_VARIABLE, declaration.getValue(),
+                    filePath, declaration.getLineNumber()));
+        }
+
+        if (node instanceof CSSAtRuleNode atRule
+                && "@keyframes".equalsIgnoreCase(atRule.getAtRuleName())) {
+            Matcher matcher = Pattern
+                    .compile("@keyframes([\\w-]+)", Pattern.CASE_INSENSITIVE)
+                    .matcher(atRule.getRuleData());
+
+            if (matcher.find()) {
+                symbolTable.define(new Symbol(matcher.group(1),
+                        SymbolKind.CSS_ANIMATION, null,
+                        filePath, atRule.getLineNumber()));
+            }
+        }
+
+        for (ASTNode child : node.getChildren()) {
+            defineSymbols(child, filePath);
+        }
+    }
+
     public SemanticAnalysisResult analyze(ASTNode root, String filePath) {
         AnalysisContext context = new AnalysisContext();
 
@@ -26,6 +61,7 @@ public class CSSSemanticAnalyzer {
         Set<String> animations = new HashSet<>();
 
         collectDefinitions(root, variables, animations);
+        defineSymbols(root, filePath);
 
         checkDeclarations(root, variables, animations, context, filePath);
 

@@ -15,6 +15,11 @@ public class JavaObjectCreationNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return "new " + className;
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaObjectCreation";
     }

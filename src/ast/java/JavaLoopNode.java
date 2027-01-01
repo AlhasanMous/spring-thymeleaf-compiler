@@ -15,6 +15,11 @@ public class JavaLoopNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return loopType;
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaLoop";
     }

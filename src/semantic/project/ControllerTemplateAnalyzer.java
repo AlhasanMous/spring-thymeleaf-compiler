@@ -41,6 +41,35 @@ public final class ControllerTemplateAnalyzer {
         }
     }
 
+    // Every returned view name must match a template (or a route for redirects)
+    public void analyzeViews(List<ViewCollector.View> views,
+                             Map<Path, ASTNode> templates) {
+        for (ViewCollector.View view : views) {
+            if (view.isRedirect()) {
+                String path = view.viewName().substring(view.viewName().indexOf(':') + 1);
+
+                if (routes.stream().noneMatch(route -> route.httpMethod().equals("GET")
+                        && normalizePath(route.path()).equals(normalizePath(path)))) {
+                    context.report(DiagnosticCode.UNRESOLVED_ROUTE, DiagnosticSeverity.ERROR,
+                            "Redirect to unknown route: " + path,
+                            view.file(), view.lineNumber());
+                }
+            } else if (templates.keySet().stream()
+                    .noneMatch(template -> matches(template, view.viewName()))) {
+                context.report(DiagnosticCode.UNRESOLVED_TEMPLATE, DiagnosticSeverity.ERROR,
+                        "Template not found for view '" + view.viewName()
+                                + "' returned by " + view.handler(),
+                        view.file(), view.lineNumber());
+            }
+        }
+    }
+
+    public static boolean matches(Path template, String viewName) {
+        String path = "/" + template.toString().replace('\\', '/');
+        String view = viewName.startsWith("/") ? viewName : "/" + viewName;
+        return path.endsWith(view + ".html") || path.endsWith(view + ".htm");
+    }
+
     private void visit(ASTNode node, String filePath) {
         if (node == null) {
             return;

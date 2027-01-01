@@ -10,5 +10,8 @@ public enum SymbolKind {
     LOCAL_VARIABLE,
     LOOP_VARIABLE,
     TYPE,
+    MODEL_ATTRIBUTE,
+    CSS_VARIABLE,
+    CSS_ANIMATION,
     UNKNOWN
 }

@@ -32,6 +32,11 @@ public class JavaFieldNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return dataType + " " + fieldName;
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaField";
     }

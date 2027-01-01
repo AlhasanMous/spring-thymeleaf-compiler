@@ -21,6 +21,11 @@ public class JavaVariableNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return dataType + " " + variableName;
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaVariable";
     }

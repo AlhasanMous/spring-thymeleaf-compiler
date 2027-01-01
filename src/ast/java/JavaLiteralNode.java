@@ -21,6 +21,11 @@ public class JavaLiteralNode extends JavaNode {
     }
 
     @Override
+    public String getDetails() {
+        return literalType + ": " + value;
+    }
+
+    @Override
     public String getNodeType() {
         return "JavaLiteral";
     }
