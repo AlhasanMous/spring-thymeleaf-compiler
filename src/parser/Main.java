@@ -1,6 +1,5 @@
 package parser;
 
-import semantic.project.ControllerTemplateBindingAnalyzer;
 import ast.ASTNode;
 import ast.ASTPrinter;
 import org.antlr.v4.runtime.*;
@@ -239,33 +238,6 @@ public class Main {
         }
 // Phase 4: Validate Controller Routes against Thymeleaf Templates
         System.out.println("\n========== CONTROLLER-TEMPLATE ANALYSIS ==========");
-        System.out.println("\n========== CONTROLLER-MODEL BINDING ANALYSIS ==========");
-
-        AnalysisContext bindingContext = new AnalysisContext();
-
-        ControllerTemplateBindingAnalyzer bindingAnalyzer =
-                new ControllerTemplateBindingAnalyzer(
-                        bindingContext,
-                        projectContext.getJavaCompilationUnits(),
-                        projectContext.getHtmlTemplates()
-                );
-
-        bindingAnalyzer.analyze();
-
-        SemanticAnalysisResult bindingResult =
-                new SemanticAnalysisResult(
-                        bindingContext.getDiagnosticCollector()
-                );
-
-        for (var diagnostic : bindingResult.getDiagnostics()) {
-            System.out.println(diagnostic);
-        }
-
-        System.out.println("----------------------------------");
-        System.out.println("Errors: " + bindingResult.getErrorCount());
-        System.out.println("Warnings: " + bindingResult.getWarningCount());
-        System.out.println("Status: " +
-                (bindingResult.isSuccessful() ? "SUCCESS" : "FAILED"));
         AnalysisContext routeContext = new AnalysisContext();
 
         ControllerTemplateAnalyzer controllerTemplateAnalyzer =

@@ -14,6 +14,20 @@ public class SymbolTableUpdateTest {
         check(table.remove("count", SymbolNamespace.VALUE));
         check(table.resolve("count").isEmpty());
 
+        // update from a child scope changes the parent declaration
+        table.define(new Symbol("total", SymbolKind.FIELD, "int", "Test.java", 3));
+        table.enterScope(ScopeKind.BLOCK);
+        check(table.update(new Symbol("total", SymbolKind.FIELD, "long", "Test.java", 3)));
+        check(table.getGlobalScope().resolveLocal("total")
+                .orElseThrow().getDataType().equals("long"));
+
+        // remove works on the current scope only
+        check(!table.remove("total", SymbolNamespace.VALUE));
+        table.define(new Symbol("total", SymbolKind.LOCAL_VARIABLE, "int", "Test.java", 4));
+        check(table.remove("total", SymbolNamespace.VALUE));
+        check(table.resolve("total").orElseThrow().getDataType().equals("long"));
+        table.exitScope();
+
         System.out.println("SymbolTable update/remove tests passed.");
     }
 
